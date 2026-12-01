@@ -1,0 +1,27 @@
+name: should_trigger_catalog_sync_with_202
+description: Triggers asynchronous catalog synchronization and returns 202 Accepted
+request:
+  method: POST
+  urlPath: /api/knowledge/catalog/sync
+  queryParameters:
+    maxProducts: 200
+response:
+  status: 202
+  headers:
+    Content-Type: application/json
+  body:
+    runId: 11111111-2222-4333-8444-555555555555
+    status: RUNNING
+    embeddingModel: bge-m3
+    forceReindex: false
+    maxProducts: 200
+    productsRead: 0
+    indexedCount: 0
+    unchangedCount: 0
+    deletedCount: 0
+    failedCount: 0
+  matchers:
+    body:
+      - path: $.runId
+        type: by_regex
+        value: "[0-9a-f-]{36}"

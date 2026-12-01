@@ -37,7 +37,8 @@ public class JdbcEmbeddingStoreAdapter implements EmbeddingStorePort {
 
     private static final String SELECT_DOCUMENTS = """
             SELECT d.id, d.source, d.updated_at FROM retrieval.document d
-            WHERE EXISTS (SELECT 1 FROM retrieval.chunk c WHERE c.document_id = d.id)
+            WHERE d.source_type = 'KNOWLEDGE'
+              AND EXISTS (SELECT 1 FROM retrieval.chunk c WHERE c.document_id = d.id)
             """;
     private static final String PENDING_FILTER = "AND d.index_status = 'PENDING'";
     private static final String RETRY_FILTER = "AND d.index_status IN ('PENDING', 'ERROR')";
@@ -67,13 +68,17 @@ public class JdbcEmbeddingStoreAdapter implements EmbeddingStorePort {
                    c.chunk_index, c.content, 1 - (c.embedding <=> ?::public.vector) AS score
             FROM retrieval.chunk c
             JOIN retrieval.document d ON d.id = c.document_id
-            WHERE c.embedding IS NOT NULL AND c.embedding_model = ?
+            WHERE c.source_type = 'KNOWLEDGE'
+              AND d.source_type = 'KNOWLEDGE'
+              AND c.embedding IS NOT NULL
+              AND c.embedding_model = ?
             ORDER BY c.embedding <=> ?::public.vector
             LIMIT ?
             """;
 
     private static final String OTHER_MODELS_EXIST = """
-            SELECT EXISTS (SELECT 1 FROM retrieval.chunk WHERE embedding IS NOT NULL AND embedding_model <> ?)
+            SELECT EXISTS (SELECT 1 FROM retrieval.chunk
+                           WHERE source_type = 'KNOWLEDGE' AND embedding IS NOT NULL AND embedding_model <> ?)
             """;
 
     private final JdbcTemplate jdbc;
@@ -115,13 +120,14 @@ public class JdbcEmbeddingStoreAdapter implements EmbeddingStorePort {
 
     @Override
     public Mono<List<SearchResult>> search(float[] query, String model, int limit) {
-        return BlockingCalls.call(() -> {
+        return BlockingCalls.call(() -> transaction.execute(status -> {
+            jdbc.execute("SET LOCAL hnsw.iterative_scan = relaxed_order");
             String literal = VectorLiteral.of(query);
             return jdbc.query(SEARCH, (rs, row) -> new SearchResult(rs.getObject("id", UUID.class),
                     rs.getObject("document_id", UUID.class), rs.getString("source"), rs.getString("title"),
                     rs.getString("section"), rs.getInt("chunk_index"), rs.getString("content"), rs.getDouble("score")),
                     literal, model, literal, limit);
-        }).onErrorMap(JdbcEmbeddingStoreAdapter::isDatabaseFailure, JdbcEmbeddingStoreAdapter::unavailable);
+        })).onErrorMap(JdbcEmbeddingStoreAdapter::isDatabaseFailure, JdbcEmbeddingStoreAdapter::unavailable);
     }
 
     @Override

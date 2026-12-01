@@ -1,45 +1,62 @@
 package com.shoplab.retrieval.support;
 
 import com.shoplab.retrieval.application.port.out.IndexingLockPort;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import reactor.core.publisher.Mono;
 
 /** The lock for the tests of the use cases: same rules as the database one, without expiry. */
 public class InMemoryIndexingLock implements IndexingLockPort {
 
-    private String owner;
+    private final Map<String, String> owners = new ConcurrentHashMap<>();
 
-    /** Takes the lock as another run would. */
+    /** Takes the default lock as another run would. */
     public void takenByAnotherRun() {
-        owner = "another-run";
+        takenByAnotherRun(DEFAULT_LOCK_NAME);
+    }
+
+    /** Takes a named lock as another run would. */
+    public void takenByAnotherRun(String lockName) {
+        owners.put(lockName, "another-run");
     }
 
     public boolean isFree() {
-        return owner == null;
+        return isFree(DEFAULT_LOCK_NAME);
+    }
+
+    public boolean isFree(String lockName) {
+        return !owners.containsKey(lockName);
     }
 
     @Override
-    public Mono<String> tryAcquire() {
+    public Mono<String> tryAcquire(String lockName) {
         return Mono.defer(() -> {
-            if (owner != null) {
+            String candidate = UUID.randomUUID().toString();
+            String previous = owners.putIfAbsent(lockName, candidate);
+            if (previous != null) {
                 return Mono.empty();
             }
-            owner = UUID.randomUUID().toString();
-            return Mono.just(owner);
+            return Mono.just(candidate);
         });
     }
 
     @Override
-    public Mono<Boolean> renew(String holder) {
-        return Mono.fromSupplier(() -> holder.equals(owner));
+    public Mono<Boolean> renew(String lockName, String holder) {
+        return Mono.fromSupplier(() -> holder != null && holder.equals(owners.get(lockName)));
     }
 
     @Override
-    public Mono<Void> release(String holder) {
+    public Mono<Void> release(String lockName, String holder) {
         return Mono.fromRunnable(() -> {
-            if (holder.equals(owner)) {
-                owner = null;
+            if (holder != null) {
+                owners.remove(lockName, holder);
             }
         });
+    }
+
+    @Override
+    public Mono<Boolean> isHeld(String lockName) {
+        return Mono.fromSupplier(() -> owners.containsKey(lockName));
     }
 }

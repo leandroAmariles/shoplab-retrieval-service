@@ -13,6 +13,15 @@ public final class RetrievalConstants {
     public static final String DOCUMENTS_METRIC = "retrieval.documents";
     public static final String STATUS_TAG = "status";
 
+    /** Logical parent document source and lock name for catalog product indexing (specs/LAB-34). */
+    public static final String CATALOG_DOCUMENT_SOURCE = "catalog:olist";
+    public static final String CATALOG_LOCK_NAME = "catalog";
+    public static final String CATALOG_SYNC_PRODUCTS_METRIC = "retrieval.catalog.sync.products";
+    public static final String CATALOG_SYNC_DURATION_METRIC = "retrieval.catalog.sync.duration";
+    public static final String CATALOG_SEARCH_DURATION_METRIC = "retrieval.catalog.search.duration";
+    public static final String CATALOG_SEARCH_RESULTS_METRIC = "retrieval.catalog.search.results";
+    public static final String CATALOG_SYNC_INTERRUPTED_CODE = "CATALOG_SYNC_INTERRUPTED";
+
     /** Size of the vectors: the width of {@code retrieval.chunk.embedding} (specs/LAB-19). */
     public static final int EMBEDDING_DIMENSIONS = 1024;
     public static final int MAX_SEARCH_LIMIT = 50;

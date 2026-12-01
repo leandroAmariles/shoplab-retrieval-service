@@ -29,7 +29,8 @@ public class JdbcDocumentCatalogAdapter implements DocumentCatalogPort {
             SELECT d.id, d.source, d.title, d.index_status, d.index_error, d.updated_at, d.indexed_at,
                    count(c.id) AS chunk_count
             FROM retrieval.document d
-            LEFT JOIN retrieval.chunk c ON c.document_id = d.id
+            LEFT JOIN retrieval.chunk c ON c.document_id = d.id AND c.source_type = 'KNOWLEDGE'
+            WHERE d.source_type = 'KNOWLEDGE'
             GROUP BY d.id
             ORDER BY d.updated_at DESC, d.id
             """;

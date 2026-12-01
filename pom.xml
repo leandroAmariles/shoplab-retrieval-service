@@ -28,6 +28,7 @@
         <jacoco.minimum.coverage>0.80</jacoco.minimum.coverage>
         <checkstyle.version>14.4.0</checkstyle.version>
         <pmd.version>3.28.0</pmd.version>
+        <shoplab-contracts.version>1.5.0</shoplab-contracts.version>
         <argLine/>
     </properties>
 
@@ -38,6 +39,17 @@
             <url>https://maven.pkg.github.com/leandroAmariles/shoplab-retrieval-service</url>
         </repository>
     </distributionManagement>
+
+    <repositories>
+        <repository>
+            <id>github-shoplab-contracts</id>
+            <name>GitHub Packages ShopLab Contracts</name>
+            <url>https://maven.pkg.github.com/leandroAmariles/shoplab-contracts</url>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
 
     <dependencyManagement>
         <dependencies>
@@ -61,6 +73,11 @@
                 <version>${spring-cloud-contract.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.shoplab</groupId>
+                <artifactId>shoplab-contracts</artifactId>
+                <version>${shoplab-contracts.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -105,6 +122,10 @@
         <dependency>
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-starter-model-openai</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.shoplab</groupId>
+            <artifactId>shoplab-contracts</artifactId>
         </dependency>
 
         <dependency>
