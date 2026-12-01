@@ -24,7 +24,6 @@ import reactor.core.publisher.Mono;
 @DependsOn("moduleSchemaMigrator")
 public class JdbcIndexingLockAdapter implements IndexingLockPort {
 
-    private static final String NAME = "embeddings";
     private static final Duration DEFAULT_LEASE = Duration.ofSeconds(90);
 
     private static final String ACQUIRE = """
@@ -38,10 +37,13 @@ public class JdbcIndexingLockAdapter implements IndexingLockPort {
             WHERE name = ? AND owner = ?
             """;
     private static final String RELEASE = "DELETE FROM retrieval.indexing_lock WHERE name = ? AND owner = ?";
+    private static final String IS_HELD = """
+            SELECT EXISTS (SELECT 1 FROM retrieval.indexing_lock WHERE name = ? AND locked_until >= now())
+            """;
 
     private final JdbcTemplate jdbc;
     private final double leaseSeconds;
-    private final Set<String> held = ConcurrentHashMap.newKeySet();
+    private final Set<HeldLock> held = ConcurrentHashMap.newKeySet();
 
     @Autowired
     public JdbcIndexingLockAdapter(JdbcTemplate jdbc) {
@@ -54,13 +56,13 @@ public class JdbcIndexingLockAdapter implements IndexingLockPort {
     }
 
     @Override
-    public Mono<String> tryAcquire() {
+    public Mono<String> tryAcquire(String lockName) {
         return Mono.defer(() -> {
             String owner = RequestIdFilter.newRequestId();
             return BlockingCalls.call(() -> {
-                boolean acquired = jdbc.update(ACQUIRE, NAME, owner, leaseSeconds) == 1;
+                boolean acquired = jdbc.update(ACQUIRE, lockName, owner, leaseSeconds) == 1;
                 if (acquired) {
-                    held.add(owner);
+                    held.add(new HeldLock(lockName, owner));
                 }
                 return acquired;
             }).filter(Boolean::booleanValue).map(acquired -> owner);
@@ -68,26 +70,35 @@ public class JdbcIndexingLockAdapter implements IndexingLockPort {
     }
 
     @Override
-    public Mono<Boolean> renew(String owner) {
-        return BlockingCalls.call(() -> jdbc.update(RENEW, leaseSeconds, NAME, owner) == 1)
+    public Mono<Boolean> renew(String lockName, String owner) {
+        return BlockingCalls.call(() -> jdbc.update(RENEW, leaseSeconds, lockName, owner) == 1)
                 .onErrorMap(DataAccessException.class, JdbcIndexingLockAdapter::unavailable);
     }
 
     @Override
-    public Mono<Void> release(String owner) {
+    public Mono<Void> release(String lockName, String owner) {
         return BlockingCalls.run(() -> {
-            jdbc.update(RELEASE, NAME, owner);
-            held.remove(owner);
+            jdbc.update(RELEASE, lockName, owner);
+            held.remove(new HeldLock(lockName, owner));
         }).onErrorMap(DataAccessException.class, JdbcIndexingLockAdapter::unavailable);
+    }
+
+    @Override
+    public Mono<Boolean> isHeld(String lockName) {
+        return BlockingCalls.call(() -> Boolean.TRUE.equals(jdbc.queryForObject(IS_HELD, Boolean.class, lockName)))
+                .onErrorMap(DataAccessException.class, JdbcIndexingLockAdapter::unavailable);
     }
 
     @PreDestroy
     public void releaseHeld() {
-        held.forEach(owner -> jdbc.update(RELEASE, NAME, owner));
+        held.forEach(lock -> jdbc.update(RELEASE, lock.name(), lock.owner()));
         held.clear();
     }
 
     private static Throwable unavailable(Throwable error) {
         return ExceptionUtil.technical(ResponseCodeEnum.DATABASE_UNAVAILABLE, error);
+    }
+
+    private record HeldLock(String name, String owner) {
     }
 }

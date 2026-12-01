@@ -33,4 +33,9 @@ class ArchitectureTests {
     void nothingComesFromTheMonolith() {
         noClasses().should().dependOnClassesThat().resideInAPackage("com.shoplab.helpdesk..").check(CLASSES);
     }
+
+    @Test
+    void nothingDependsOnCatalogServiceInternals() {
+        noClasses().should().dependOnClassesThat().resideInAPackage("com.shoplab.catalog..").check(CLASSES);
+    }
 }

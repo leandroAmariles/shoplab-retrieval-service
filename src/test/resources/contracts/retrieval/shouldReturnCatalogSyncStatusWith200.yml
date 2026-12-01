@@ -1,0 +1,18 @@
+name: should_return_catalog_sync_status_with_200
+description: Returns the latest catalog synchronization status
+request:
+  method: GET
+  urlPath: /api/knowledge/catalog/sync/status
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    status: IDLE
+    embeddingModel: bge-m3
+    forceReindex: false
+    productsRead: 0
+    indexedCount: 0
+    unchangedCount: 0
+    deletedCount: 0
+    failedCount: 0

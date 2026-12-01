@@ -1,0 +1,14 @@
+name: should_reject_blank_product_query_with_422
+description: Rejects blank product query with typed error SLHD_RETR_00009
+request:
+  method: GET
+  urlPath: /api/knowledge/products/search
+  queryParameters:
+    query: "   "
+response:
+  status: 422
+  headers:
+    Content-Type: application/json
+  body:
+    code: SLHD_RETR_00009
+    message: The search query must not be blank

@@ -37,8 +37,9 @@ public class JdbcKnowledgeBaseAdapter implements KnowledgeBasePort {
             """;
     private static final String DELETE_CHUNKS = "DELETE FROM retrieval.chunk WHERE document_id = ?";
     private static final String INSERT_CHUNK = """
-            INSERT INTO retrieval.chunk (document_id, chunk_index, content, metadata)
-            VALUES (?, ?, ?, jsonb_build_object('document', ?::text, 'section', ?::text, 'position', ?::int))
+            INSERT INTO retrieval.chunk (document_id, chunk_index, content, metadata, source_type)
+            VALUES (?, ?, ?, jsonb_build_object('source_type', 'knowledge', 'document', ?::text,
+                    'section', ?::text, 'position', ?::int), 'KNOWLEDGE')
             """;
 
     private final JdbcTemplate jdbc;

@@ -1,0 +1,34 @@
+name: should_return_product_search_results
+description: Returns ranked catalog products for a natural language query
+request:
+  method: GET
+  urlPath: /api/knowledge/products/search
+  queryParameters:
+    query: zapatillas para lluvia
+    limit: 5
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    model: bge-m3
+    results:
+      - productId: 1e9e8ef04dbcff4541ed26657ea517e5
+        content: "Producto de catálogo. Categoría: Calzado y zapatillas."
+        score: 0.87
+        category: fashion_calcados
+        categoryEn: fashion_shoes
+        referencePrice: 129.90
+        stock: 42
+        inStock: true
+  matchers:
+    body:
+      - path: $.model
+        type: by_regex
+        value: ".+"
+      - path: $.results
+        type: by_type
+        minOccurrence: 1
+      - path: $.results[0].score
+        type: by_regex
+        value: "[0-9]+(\\.[0-9]+)?"

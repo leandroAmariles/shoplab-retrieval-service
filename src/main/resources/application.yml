@@ -50,6 +50,14 @@ shoplab:
       search-limit: ${SHOPLAB_RETRIEVAL_EMBEDDING_SEARCH_LIMIT:5}
       auto-index: ${SHOPLAB_RETRIEVAL_EMBEDDING_AUTO_INDEX:true}
       reindex-on-startup: ${SHOPLAB_RETRIEVAL_EMBEDDING_REINDEX_ON_STARTUP:false}
+    catalog:
+      base-url: ${SHOPLAB_RETRIEVAL_CATALOG_BASE_URL:http://localhost:8085}
+      timeout: ${SHOPLAB_RETRIEVAL_CATALOG_TIMEOUT:10s}
+      page-size: ${SHOPLAB_RETRIEVAL_CATALOG_PAGE_SIZE:200}
+      embedding-batch-size: ${SHOPLAB_RETRIEVAL_CATALOG_EMBEDDING_BATCH_SIZE:64}
+      lock-ttl: ${SHOPLAB_RETRIEVAL_CATALOG_LOCK_TTL:90s}
+      search-default-limit: ${SHOPLAB_RETRIEVAL_CATALOG_SEARCH_DEFAULT_LIMIT:5}
+      max-retries: ${SHOPLAB_RETRIEVAL_CATALOG_MAX_RETRIES:2}
 
 # No authentication until there is a login (LAB-61, ADR-0024).
 management:

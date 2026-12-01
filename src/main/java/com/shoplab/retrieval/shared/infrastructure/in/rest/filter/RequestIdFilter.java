@@ -25,6 +25,8 @@ import reactor.core.publisher.Mono;
 public class RequestIdFilter implements WebFilter {
 
     public static final String HEADER = "X-Request-Id";
+    public static final String TRACEPARENT_HEADER = "traceparent";
+    public static final String TRACEPARENT_KEY = "traceparent";
     public static final String MDC_KEY = "requestId";
     public static final String REQUEST_ATTRIBUTE = "requestId";
 
@@ -38,13 +40,20 @@ public class RequestIdFilter implements WebFilter {
     @Override
     public @NonNull Mono<Void> filter(@NonNull ServerWebExchange exchange, @NonNull WebFilterChain chain) {
         String requestId = resolve(exchange.getRequest().getHeaders().getFirst(HEADER));
+        String traceparent = exchange.getRequest().getHeaders().getFirst(TRACEPARENT_HEADER);
         exchange.getAttributes().put(REQUEST_ATTRIBUTE, requestId);
         exchange.getResponse().getHeaders().set(HEADER, requestId);
-        return chain.filter(exchange).contextWrite(context -> context
-                .put(MDC_KEY, requestId)
-                // The calls to the model gateway carry it too, so its logs can be crossed with these (LAB-84).
-                .put(GatewayHeaders.REQUEST_ID_CONTEXT_KEY, requestId)
-                .put(Slf4jThreadLocalAccessor.KEY, Map.of(MDC_KEY, requestId)));
+        return chain.filter(exchange).contextWrite(context -> {
+            reactor.util.context.Context updated = context
+                    .put(MDC_KEY, requestId)
+                    // The calls to the model gateway carry it too, so its logs can be crossed with these (LAB-84).
+                    .put(GatewayHeaders.REQUEST_ID_CONTEXT_KEY, requestId)
+                    .put(Slf4jThreadLocalAccessor.KEY, Map.of(MDC_KEY, requestId));
+            if (traceparent != null && !traceparent.isBlank()) {
+                updated = updated.put(TRACEPARENT_KEY, traceparent);
+            }
+            return updated;
+        });
     }
 
     private String resolve(String candidate) {
