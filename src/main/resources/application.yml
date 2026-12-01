@@ -58,6 +58,17 @@ shoplab:
       lock-ttl: ${SHOPLAB_RETRIEVAL_CATALOG_LOCK_TTL:90s}
       search-default-limit: ${SHOPLAB_RETRIEVAL_CATALOG_SEARCH_DEFAULT_LIMIT:5}
       max-retries: ${SHOPLAB_RETRIEVAL_CATALOG_MAX_RETRIES:2}
+    filters:
+      max-category-length: ${SHOPLAB_RETRIEVAL_FILTERS_MAX_CATEGORY_LENGTH:100}
+      allowed-topics:
+        - shipping
+        - returns
+        - warranty
+        - payments
+        - privacy
+      allowed-document-types:
+        - policy
+        - faq
 
 # No authentication until there is a login (LAB-61, ADR-0024).
 management:

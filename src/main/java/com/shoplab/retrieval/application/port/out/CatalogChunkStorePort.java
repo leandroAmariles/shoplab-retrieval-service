@@ -3,6 +3,7 @@ package com.shoplab.retrieval.application.port.out;
 import com.shoplab.retrieval.domain.model.CatalogSyncCommand;
 import com.shoplab.retrieval.domain.model.CatalogSyncStatus;
 import com.shoplab.retrieval.domain.model.EmbeddedProductChunk;
+import com.shoplab.retrieval.domain.model.MetadataFilterCriteria;
 import com.shoplab.retrieval.domain.model.ProductSearchResult;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,11 @@ public interface CatalogChunkStorePort {
     Mono<Integer> deleteStaleProducts(UUID runId);
 
     Mono<List<ProductSearchResult>> searchProducts(float[] queryVector, String embeddingModel, int limit);
+
+    default Mono<List<ProductSearchResult>> searchProducts(float[] queryVector, String embeddingModel, int limit,
+            MetadataFilterCriteria filters) {
+        return searchProducts(queryVector, embeddingModel, limit);
+    }
 
     Mono<CatalogSyncStatus> createSyncRun(UUID runId, String embeddingModel, CatalogSyncCommand command);
 

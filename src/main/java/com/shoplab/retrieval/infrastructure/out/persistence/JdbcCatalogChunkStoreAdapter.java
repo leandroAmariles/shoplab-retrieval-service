@@ -4,6 +4,7 @@ import com.shoplab.retrieval.application.port.out.CatalogChunkStorePort;
 import com.shoplab.retrieval.domain.model.CatalogSyncCommand;
 import com.shoplab.retrieval.domain.model.CatalogSyncStatus;
 import com.shoplab.retrieval.domain.model.EmbeddedProductChunk;
+import com.shoplab.retrieval.domain.model.MetadataFilterCriteria;
 import com.shoplab.retrieval.domain.model.ProductSearchResult;
 import com.shoplab.retrieval.domain.model.constants.RetrievalConstants;
 import com.shoplab.retrieval.domain.model.enums.CatalogSyncState;
@@ -100,6 +101,24 @@ public class JdbcCatalogChunkStoreAdapter implements CatalogChunkStorePort {
               AND embedding_model = ?
             ORDER BY embedding <=> ?::public.vector
             LIMIT ?
+            """;
+
+    private static final String SEARCH_PRODUCTS_FILTERED_PREFIX = """
+            SELECT external_id AS product_id,
+                   content,
+                   1 - (embedding <=> CAST(:queryVector AS public.vector)) AS score,
+                   metadata ->> 'category' AS category,
+                   metadata ->> 'category_en' AS category_en,
+                   CASE WHEN metadata ? 'reference_price'
+                             AND jsonb_typeof(metadata -> 'reference_price') = 'number'
+                        THEN (metadata ->> 'reference_price')::numeric
+                        ELSE NULL END AS reference_price,
+                   COALESCE((metadata ->> 'stock')::integer, 0) AS stock,
+                   COALESCE((metadata ->> 'in_stock')::boolean, false) AS in_stock
+            FROM retrieval.chunk
+            WHERE source_type = 'PRODUCT'
+              AND embedding IS NOT NULL
+              AND embedding_model = :embeddingModel
             """;
 
     private static final String INSERT_SYNC_RUN = """
@@ -251,6 +270,50 @@ public class JdbcCatalogChunkStoreAdapter implements CatalogChunkStorePort {
             String literal = VectorLiteral.of(queryVector);
             return jdbc.query(SEARCH_PRODUCTS, (rs, row) -> mapSearchResult(rs),
                     literal, embeddingModel, literal, limit);
+        })).onErrorMap(JdbcCatalogChunkStoreAdapter::isDatabaseFailure, JdbcCatalogChunkStoreAdapter::unavailable);
+    }
+
+    @Override
+    public Mono<List<ProductSearchResult>> searchProducts(float[] queryVector, String embeddingModel, int limit,
+            MetadataFilterCriteria filters) {
+        if (filters == null || !filters.hasSecondaryFilters()) {
+            return searchProducts(queryVector, embeddingModel, limit);
+        }
+        return BlockingCalls.call(() -> transaction.execute(status -> {
+            jdbc.execute("SET LOCAL hnsw.iterative_scan = relaxed_order");
+            String literal = VectorLiteral.of(queryVector);
+            StringBuilder sql = new StringBuilder(SEARCH_PRODUCTS_FILTERED_PREFIX);
+            MapSqlParameterSource params = new MapSqlParameterSource()
+                    .addValue("queryVector", literal)
+                    .addValue("embeddingModel", embeddingModel)
+                    .addValue("limit", limit);
+            if (filters.category() != null) {
+                sql.append(" AND (lower(replace(COALESCE(metadata ->> 'category', ''), '_', ' ')) = "
+                        + "lower(replace(:category, '_', ' ')) "
+                        + "OR lower(replace(COALESCE(metadata ->> 'category_en', ''), '_', ' ')) = "
+                        + "lower(replace(:category, '_', ' ')))");
+                params.addValue("category", filters.category());
+            }
+            if (filters.minPrice() != null) {
+                sql.append(" AND metadata ? 'reference_price' "
+                        + "AND jsonb_typeof(metadata -> 'reference_price') = 'number' "
+                        + "AND (metadata ->> 'reference_price')::numeric >= :minPrice");
+                params.addValue("minPrice", filters.minPrice());
+            }
+            if (filters.maxPrice() != null) {
+                sql.append(" AND metadata ? 'reference_price' "
+                        + "AND jsonb_typeof(metadata -> 'reference_price') = 'number' "
+                        + "AND (metadata ->> 'reference_price')::numeric <= :maxPrice");
+                params.addValue("maxPrice", filters.maxPrice());
+            }
+            if (filters.inStock() != null) {
+                sql.append(" AND metadata ? 'in_stock' "
+                        + "AND jsonb_typeof(metadata -> 'in_stock') = 'boolean' "
+                        + "AND (metadata ->> 'in_stock')::boolean = :inStock");
+                params.addValue("inStock", filters.inStock());
+            }
+            sql.append(" ORDER BY embedding <=> CAST(:queryVector AS public.vector) LIMIT :limit");
+            return namedJdbc.query(sql.toString(), params, (rs, row) -> mapSearchResult(rs));
         })).onErrorMap(JdbcCatalogChunkStoreAdapter::isDatabaseFailure, JdbcCatalogChunkStoreAdapter::unavailable);
     }
 

@@ -5,8 +5,10 @@ import com.shoplab.retrieval.application.port.out.EmbeddingMetricsPort;
 import com.shoplab.retrieval.application.port.out.EmbeddingPort;
 import com.shoplab.retrieval.application.port.out.EmbeddingStorePort;
 import com.shoplab.retrieval.config.EmbeddingProperties;
+import com.shoplab.retrieval.domain.model.MetadataFilterCriteria;
 import com.shoplab.retrieval.domain.model.SearchResult;
 import com.shoplab.retrieval.domain.model.constants.RetrievalConstants;
+import com.shoplab.retrieval.domain.model.enums.ChunkSourceType;
 import com.shoplab.retrieval.domain.model.enums.EmbeddingPurpose;
 import com.shoplab.retrieval.shared.exception.ExceptionUtil;
 import com.shoplab.retrieval.shared.exception.ResponseCodeEnum;
@@ -14,6 +16,7 @@ import java.time.Duration;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
@@ -27,28 +30,49 @@ public class SearchChunksUseCase implements SearchChunksServicePort {
     private final EmbeddingStorePort store;
     private final EmbeddingMetricsPort metrics;
     private final EmbeddingProperties properties;
+    private final MetadataFilterValidator filterValidator;
 
     public SearchChunksUseCase(EmbeddingPort embedding, EmbeddingStorePort store, EmbeddingMetricsPort metrics,
             EmbeddingProperties properties) {
+        this(embedding, store, metrics, properties, new MetadataFilterValidator());
+    }
+
+    @Autowired
+    public SearchChunksUseCase(EmbeddingPort embedding, EmbeddingStorePort store, EmbeddingMetricsPort metrics,
+            EmbeddingProperties properties, MetadataFilterValidator filterValidator) {
         this.embedding = embedding;
         this.store = store;
         this.metrics = metrics;
         this.properties = properties;
+        this.filterValidator = filterValidator;
     }
 
     @Override
     public Mono<List<SearchResult>> search(String query, Integer limit) {
+        return search(query, limit, MetadataFilterCriteria.defaultKnowledge());
+    }
+
+    @Override
+    public Mono<List<SearchResult>> search(String query, Integer limit, MetadataFilterCriteria filters) {
         return Mono.defer(() -> {
             if (query == null || query.isBlank()) {
                 throw ExceptionUtil.business(ResponseCodeEnum.SEARCH_QUERY_INVALID);
             }
+            MetadataFilterCriteria effectiveFilters = filters == null
+                    ? MetadataFilterCriteria.defaultKnowledge() : filters;
+            filterValidator.validateCriteria(effectiveFilters);
             int effectiveLimit = limit == null ? properties.searchLimit()
                     : Math.max(1, Math.min(limit, RetrievalConstants.MAX_SEARCH_LIMIT));
             long startedAt = System.nanoTime();
             String model = embedding.modelName();
+            metrics.recordFilteredSearch(effectiveFilters.sourceType(), effectiveFilters.hasSecondaryFilters());
             return embedding.embed(List.of(query), EmbeddingPurpose.SEARCH_QUERY)
-                    .flatMap(vectors -> store.search(vectors.get(0), model, effectiveLimit))
-                    .flatMap(results -> results.isEmpty() ? warnIfModelChanged(model).thenReturn(results)
+                    .flatMap(vectors -> !effectiveFilters.hasSecondaryFilters()
+                            && effectiveFilters.sourceType() == ChunkSourceType.KNOWLEDGE
+                            ? store.search(vectors.get(0), model, effectiveLimit)
+                            : store.search(vectors.get(0), model, effectiveLimit, effectiveFilters))
+                    .flatMap(results -> results.isEmpty() && effectiveFilters.sourceType() == ChunkSourceType.KNOWLEDGE
+                            ? warnIfModelChanged(model).thenReturn(results)
                             : Mono.just(results))
                     .doFinally(signal -> metrics.recordSearch(Duration.ofNanos(System.nanoTime() - startedAt)));
         });

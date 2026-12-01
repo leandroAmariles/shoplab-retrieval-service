@@ -28,7 +28,7 @@
         <jacoco.minimum.coverage>0.80</jacoco.minimum.coverage>
         <checkstyle.version>14.4.0</checkstyle.version>
         <pmd.version>3.28.0</pmd.version>
-        <shoplab-contracts.version>1.6.0</shoplab-contracts.version>
+        <shoplab-contracts.version>1.7.0</shoplab-contracts.version>
         <argLine/>
     </properties>
 
