@@ -115,7 +115,7 @@ public class SyncCatalogUseCase implements SyncCatalogServicePort {
     private Mono<SyncProgress> processPage(SyncProgress state, int page) {
         return indexingLock.renew(RetrievalConstants.CATALOG_LOCK_NAME, state.lockOwner())
                 .flatMap(renewed -> {
-                    if (!Boolean.TRUE.equals(renewed)) {
+                    if (!renewed) {
                         return Mono.error(new IllegalStateException("Catalog synchronization lock lost"));
                     }
                     return catalogClient.fetchPage(page, properties.pageSize());

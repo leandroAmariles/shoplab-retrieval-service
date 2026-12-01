@@ -46,7 +46,7 @@ public class SearchProductsUseCase implements SearchProductsServicePort {
             String model = embedding.modelName();
             return embedding.embed(List.of(query.trim()), EmbeddingPurpose.SEARCH_QUERY)
                     .flatMap(vectors -> store.searchProducts(vectors.get(0), model, effectiveLimit))
-                    .doOnSuccess(results -> metrics.recordSearch(
+                    .doOnNext(results -> metrics.recordSearch(
                             Duration.ofNanos(System.nanoTime() - startedAt), results.size()));
         });
     }

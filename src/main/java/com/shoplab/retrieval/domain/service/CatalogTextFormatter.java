@@ -67,7 +67,7 @@ public class CatalogTextFormatter {
             if (cleanEn != null) {
                 sb.append(" | ").append(cleanEn);
             }
-            if (cleanPt != null && !cleanPt.equalsIgnoreCase(cleanEn)) {
+            if (!cleanPt.equalsIgnoreCase(cleanEn)) {
                 sb.append(" | ").append(cleanPt);
             }
             return;

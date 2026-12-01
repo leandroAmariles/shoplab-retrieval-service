@@ -24,7 +24,7 @@ import reactor.core.publisher.Mono;
 import reactor.util.retry.Retry;
 
 /**
- * Outbound HTTP adapter consuming {@code catalog-service} via the generated {@link ProductsApi} interface.
+ * Outbound HTTP adapter consuming {@code catalog-service} via the generated {@code ProductsApi} interface.
  * Never touches the {@code catalog} database directly (ADR-0015, ADR-0031).
  */
 @Component

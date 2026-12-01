@@ -38,7 +38,7 @@ public class GetCatalogSyncStatusUseCase implements GetCatalogSyncStatusServiceP
                     }
                     return indexingLock.isHeld(RetrievalConstants.CATALOG_LOCK_NAME)
                             .flatMap(held -> {
-                                if (Boolean.TRUE.equals(held)) {
+                                if (held) {
                                     return Mono.just(latest);
                                 }
                                 return store.reconcileOrphanRunningRuns(
