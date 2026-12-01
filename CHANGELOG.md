@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/leandroAmariles/shoplab-retrieval-service/compare/v0.2.0...v0.3.0) (2026-12-01)
+
+
+### Features
+
+* **catalog:** [LAB-34] natural language product search and catalog sync ([#13](https://github.com/leandroAmariles/shoplab-retrieval-service/issues/13)) ([f00bde4](https://github.com/leandroAmariles/shoplab-retrieval-service/commit/f00bde48c1b493aca8d01d92cbd6337d53f3d2fc))
+
 ## [0.2.0](https://github.com/leandroAmariles/shoplab-retrieval-service/compare/v0.1.0...v0.2.0) (2026-11-25)
 
 
