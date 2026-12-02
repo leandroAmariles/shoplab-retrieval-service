@@ -170,8 +170,8 @@ class JdbcFilteredVectorStoreIntegrationTests {
 
     private UUID insertDocument(String source, String title) {
         return jdbc.queryForObject(
-                "INSERT INTO retrieval.document (source, title, metadata, index_status, source_type) "
-                        + "VALUES (?, ?, '{\"source_type\":\"knowledge\"}'::jsonb, 'INDEXED', 'KNOWLEDGE') "
+                "INSERT INTO retrieval.document (source, title, metadata, index_status, indexed_at, source_type) "
+                        + "VALUES (?, ?, '{\"source_type\":\"knowledge\"}'::jsonb, 'INDEXED', now(), 'KNOWLEDGE') "
                         + "RETURNING id",
                 UUID.class, source, title);
     }
