@@ -3,7 +3,9 @@ package com.shoplab.retrieval.infrastructure.in.rest;
 import com.shoplab.retrieval.application.port.in.SearchChunksServicePort;
 import com.shoplab.retrieval.application.usecase.MetadataFilterValidator;
 import com.shoplab.retrieval.domain.model.MetadataFilterCriteria;
+import com.shoplab.retrieval.domain.model.SearchResult;
 import com.shoplab.retrieval.domain.model.enums.ChunkSourceType;
+import com.shoplab.retrieval.domain.model.enums.SearchMode;
 import com.shoplab.retrieval.infrastructure.in.rest.dto.KnowledgeSearchResponse;
 import com.shoplab.retrieval.infrastructure.in.rest.util.mapper.KnowledgeSearchResponseMapper;
 import java.util.List;
@@ -54,18 +56,27 @@ public class KnowledgeSearchController {
             @RequestParam(name = "category", required = false) String category,
             @RequestParam(name = "minPrice", required = false) String minPrice,
             @RequestParam(name = "maxPrice", required = false) String maxPrice,
-            @RequestParam(name = "inStock", required = false) String inStock) {
+            @RequestParam(name = "inStock", required = false) String inStock,
+            @RequestParam(name = "searchMode", required = false) String searchMode) {
         boolean hasFilterParams = sourceType != null || (topics != null && !topics.isEmpty()) || documentType != null
                 || category != null || minPrice != null || maxPrice != null || inStock != null;
-        if (!hasFilterParams) {
+        if (!hasFilterParams && searchMode == null) {
             return search.search(query, limit)
                     .map(results -> KnowledgeSearchResponseMapper.toResponse(search.embeddingModel(), results));
         }
         return Mono.defer(() -> {
-            MetadataFilterCriteria criteria = filterValidator.parseAndValidate(
-                    sourceType, topics, documentType, category, minPrice, maxPrice, inStock,
-                    ChunkSourceType.KNOWLEDGE, false);
-            return search.search(query, limit, criteria);
-        }).map(results -> KnowledgeSearchResponseMapper.toResponse(search.embeddingModel(), results));
+            SearchMode mode = filterValidator.parseSearchMode(searchMode);
+            MetadataFilterCriteria criteria = hasFilterParams
+                    ? filterValidator.parseAndValidate(sourceType, topics, documentType, category, minPrice,
+                            maxPrice, inStock, ChunkSourceType.KNOWLEDGE, false)
+                    : MetadataFilterCriteria.defaultKnowledge();
+            if (mode == SearchMode.HYBRID) {
+                return search.searchHybrid(query, limit, criteria).map(outcome ->
+                        KnowledgeSearchResponseMapper.toHybridResponse(search.embeddingModel(), outcome));
+            }
+            Mono<List<SearchResult>> results = hasFilterParams
+                    ? search.search(query, limit, criteria) : search.search(query, limit);
+            return results.map(found -> KnowledgeSearchResponseMapper.toResponse(search.embeddingModel(), found));
+        });
     }
 }

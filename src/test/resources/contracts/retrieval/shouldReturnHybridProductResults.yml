@@ -1,0 +1,56 @@
+name: should_return_hybrid_product_results
+description: >
+  searchMode=HYBRID on the product endpoint, with metadata filters, returns the hybrid fields and the fused score
+  of each product
+request:
+  method: GET
+  urlPath: /api/knowledge/products/search
+  queryParameters:
+    query: perfume 89.90
+    limit: 5
+    category: perfumery
+    inStock: true
+    searchMode: HYBRID
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    model: bge-m3
+    mode: HYBRID
+    degraded: false
+    vectorCandidates: 5
+    lexicalCandidates: 1
+    results:
+      - productId: prod-07
+        content: Perfume 89.90
+        score: 0.4
+        category: perfumaria
+        categoryEn: perfumery
+        referencePrice: 89.90
+        stock: 3
+        inStock: true
+        fusedScore: 0.0328
+        branches:
+          - VECTOR
+          - LEXICAL
+  matchers:
+    body:
+      - path: $.model
+        type: by_regex
+        value: ".+"
+      - path: $.mode
+        type: by_regex
+        value: "HYBRID"
+      - path: $.results
+        type: by_type
+        minOccurrence: 1
+      - path: $.results[0].score
+        type: by_regex
+        value: "[0-9]+(\\.[0-9]+)?"
+      - path: $.results[0].fusedScore
+        type: by_regex
+        value: "[0-9]+(\\.[0-9]+)?"
+      - path: $.results[0].branches
+        type: by_type
+        minOccurrence: 1

@@ -69,6 +69,15 @@ shoplab:
       allowed-document-types:
         - policy
         - faq
+    # Hybrid search: vector + full-text branches fused with Reciprocal Rank Fusion (specs/LAB-35).
+    hybrid:
+      rrf-k: ${SHOPLAB_RETRIEVAL_HYBRID_RRF_K:60}
+      candidate-multiplier: ${SHOPLAB_RETRIEVAL_HYBRID_CANDIDATE_MULTIPLIER:4}
+      min-candidates: ${SHOPLAB_RETRIEVAL_HYBRID_MIN_CANDIDATES:20}
+      max-candidates: ${SHOPLAB_RETRIEVAL_HYBRID_MAX_CANDIDATES:200}
+      branch-timeout: ${SHOPLAB_RETRIEVAL_HYBRID_BRANCH_TIMEOUT:5s}
+      max-query-chars: ${SHOPLAB_RETRIEVAL_HYBRID_MAX_QUERY_CHARS:512}
+      catalog-ignored-terms: ${SHOPLAB_RETRIEVAL_HYBRID_CATALOG_IGNORED_TERMS:producto,catalogo,categoria,precio,referencia,brl,disponibilidad,stock,unidades,agotado}
 
 # No authentication until there is a login (LAB-61, ADR-0024).
 management:

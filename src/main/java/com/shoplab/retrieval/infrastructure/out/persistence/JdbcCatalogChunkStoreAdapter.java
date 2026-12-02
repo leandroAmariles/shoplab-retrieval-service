@@ -286,28 +286,7 @@ public class JdbcCatalogChunkStoreAdapter implements CatalogChunkStorePort {
                     .addValue("queryVector", literal)
                     .addValue("embeddingModel", embeddingModel)
                     .addValue("limit", limit);
-            if (filters.category() != null) {
-                sql.append(" AND (lower(replace(COALESCE(metadata ->> 'category', ''), '_', ' ')) = "
-                        + "lower(replace(:category, '_', ' ')) "
-                        + "OR lower(replace(COALESCE(metadata ->> 'category_en', ''), '_', ' ')) = "
-                        + "lower(replace(:category, '_', ' ')))");
-                params.addValue("category", filters.category());
-            }
-            if (filters.minPrice() != null) {
-                sql.append(" AND jsonb_typeof(metadata -> 'reference_price') = 'number' "
-                        + "AND (metadata ->> 'reference_price')::numeric >= :minPrice");
-                params.addValue("minPrice", filters.minPrice());
-            }
-            if (filters.maxPrice() != null) {
-                sql.append(" AND jsonb_typeof(metadata -> 'reference_price') = 'number' "
-                        + "AND (metadata ->> 'reference_price')::numeric <= :maxPrice");
-                params.addValue("maxPrice", filters.maxPrice());
-            }
-            if (filters.inStock() != null) {
-                sql.append(" AND jsonb_typeof(metadata -> 'in_stock') = 'boolean' "
-                        + "AND (metadata ->> 'in_stock')::boolean = :inStock");
-                params.addValue("inStock", filters.inStock());
-            }
+            ChunkFilterSql.appendProduct(sql, params, filters, "");
             sql.append(" ORDER BY embedding <=> CAST(:queryVector AS public.vector) LIMIT :limit");
             return namedJdbc.query(sql.toString(), params, (rs, row) -> mapSearchResult(rs));
         })).onErrorMap(JdbcCatalogChunkStoreAdapter::isDatabaseFailure, JdbcCatalogChunkStoreAdapter::unavailable);
@@ -360,7 +339,8 @@ public class JdbcCatalogChunkStoreAdapter implements CatalogChunkStorePort {
                 .onErrorMap(JdbcCatalogChunkStoreAdapter::isDatabaseFailure, JdbcCatalogChunkStoreAdapter::unavailable);
     }
 
-    private static ProductSearchResult mapSearchResult(ResultSet rs) throws SQLException {
+    /** Shared with the lexical branch: both rank the same rows and must present them the same way. */
+    static ProductSearchResult mapSearchResult(ResultSet rs) throws SQLException {
         return new ProductSearchResult(
                 rs.getString("product_id"),
                 rs.getString("content"),

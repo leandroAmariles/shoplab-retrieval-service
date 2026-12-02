@@ -4,6 +4,7 @@ import com.shoplab.retrieval.application.port.out.EmbeddingMetricsPort;
 import com.shoplab.retrieval.config.RetrievalFilterProperties;
 import com.shoplab.retrieval.domain.model.MetadataFilterCriteria;
 import com.shoplab.retrieval.domain.model.enums.ChunkSourceType;
+import com.shoplab.retrieval.domain.model.enums.SearchMode;
 import com.shoplab.retrieval.shared.exception.ExceptionUtil;
 import com.shoplab.retrieval.shared.exception.ResponseCodeEnum;
 import java.math.BigDecimal;
@@ -184,6 +185,21 @@ public class MetadataFilterValidator {
             return Boolean.FALSE;
         }
         throw invalid("incompatible_filter");
+    }
+
+    /**
+     * The retrieval strategy requested: nothing means {@code VECTOR}; the match is exact, so anything else fails with
+     * {@code INVALID_SEARCH_MODE} before the model or the database is touched (specs/LAB-35).
+     */
+    public SearchMode parseSearchMode(String rawSearchMode) {
+        SearchMode mode = SearchMode.fromExternalValue(rawSearchMode);
+        if (mode == null) {
+            if (metrics != null) {
+                metrics.recordFilterValidationError("invalid_search_mode");
+            }
+            throw ExceptionUtil.business(ResponseCodeEnum.INVALID_SEARCH_MODE);
+        }
+        return mode;
     }
 
     private RuntimeException invalid(String reason) {

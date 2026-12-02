@@ -12,11 +12,14 @@ import com.shoplab.retrieval.application.port.in.SyncCatalogServicePort;
 import com.shoplab.retrieval.application.usecase.MetadataFilterValidator;
 import com.shoplab.retrieval.domain.model.CatalogSyncCommand;
 import com.shoplab.retrieval.domain.model.CatalogSyncStatus;
+import com.shoplab.retrieval.domain.model.FusedHit;
+import com.shoplab.retrieval.domain.model.HybridSearchOutcome;
 import com.shoplab.retrieval.domain.model.MetadataFilterCriteria;
 import com.shoplab.retrieval.domain.model.ProductSearchResult;
 import com.shoplab.retrieval.domain.model.SearchResult;
 import com.shoplab.retrieval.domain.model.enums.CatalogSyncState;
 import com.shoplab.retrieval.domain.model.enums.ChunkSourceType;
+import com.shoplab.retrieval.domain.model.enums.DegradationReason;
 import com.shoplab.retrieval.shared.exception.ExceptionUtil;
 import com.shoplab.retrieval.shared.exception.ResponseCodeEnum;
 import com.shoplab.retrieval.shared.infrastructure.in.rest.handler.GlobalExceptionHandler;
@@ -80,6 +83,8 @@ public abstract class RetrievalContractBase {
                                 null, null, null, new BigDecimal("0.01"), null))))
                 .thenReturn(Mono.just(List.of()));
 
+        stubHybridKnowledge(searchPort);
+
         SearchProductsServicePort productSearchPort = mock(SearchProductsServicePort.class);
         lenient().when(productSearchPort.embeddingModel()).thenReturn("bge-m3");
         lenient().when(productSearchPort.search(eq("zapatillas para lluvia"), eq(5)))
@@ -104,6 +109,12 @@ public abstract class RetrievalContractBase {
                         new BigDecimal("129.90"),
                         42,
                         true))));
+        lenient().when(productSearchPort.searchHybrid(eq("perfume 89.90"), eq(5),
+                        eq(new MetadataFilterCriteria(ChunkSourceType.PRODUCT, List.of(),
+                                null, "perfumery", null, null, true))))
+                .thenReturn(Mono.just(HybridSearchOutcome.complete(List.of(new FusedHit<>(
+                        new ProductSearchResult("prod-07", "Perfume 89.90", 0.4, "perfumaria", "perfumery",
+                                new BigDecimal("89.90"), 3, true), 0.0328, 2, 1)), 5, 1)));
         lenient().when(productSearchPort.search(eq("   "), any()))
                 .thenReturn(Mono.error(ExceptionUtil.business(ResponseCodeEnum.SEARCH_QUERY_INVALID)));
 
@@ -136,5 +147,23 @@ public abstract class RetrievalContractBase {
                 .controllerAdvice(new GlobalExceptionHandler())
                 .build();
         RestAssuredWebTestClient.webTestClient(client);
+    }
+
+    /** The hybrid answers of the contracts of LAB-35: a complete fusion and one degraded to the full-text branch. */
+    private static void stubHybridKnowledge(SearchChunksServicePort searchPort) {
+        SearchResult boleto = new SearchResult(UUID.randomUUID(), UUID.randomUUID(),
+                "payments-03-boleto-and-vouchers.md", "Boleto y vales", "Vencimiento", 1,
+                "El boleto vence a los 3 días corridos.", 0.81);
+        lenient().when(searchPort.searchHybrid(eq("boleto bancario"), eq(3),
+                        eq(MetadataFilterCriteria.defaultKnowledge())))
+                .thenReturn(Mono.just(HybridSearchOutcome.complete(
+                        List.of(new FusedHit<>(boleto, 0.0327, 1, 2)), 4, 2)));
+        SearchResult withoutVector = new SearchResult(boleto.chunkId(), boleto.documentId(),
+                boleto.source(), boleto.title(), boleto.section(), boleto.position(), boleto.text(), 0.0);
+        lenient().when(searchPort.searchHybrid(eq("boleto vencido"), any(),
+                        eq(MetadataFilterCriteria.defaultKnowledge())))
+                .thenReturn(Mono.just(HybridSearchOutcome.degraded(
+                        List.of(new FusedHit<>(withoutVector, 0.0164, null, 1)),
+                        DegradationReason.EMBEDDING_TIMEOUT, 0, 1)));
     }
 }
