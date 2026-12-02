@@ -1,0 +1,26 @@
+name: should_return_filtered_catalog_products
+description: Returns filtered catalog products via /api/knowledge/products/search
+request:
+  method: GET
+  urlPath: /api/knowledge/products/search
+  queryParameters:
+    query: zapatillas para lluvia
+    limit: 5
+    category: fashion_shoes
+    maxPrice: 200
+    inStock: true
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    model: bge-m3
+    results:
+      - productId: 1e9e8ef04dbcff4541ed26657ea517e5
+        content: Producto de catálogo. Categoría Calzado y zapatillas.
+        score: 0.87
+        category: fashion_calcados
+        categoryEn: fashion_shoes
+        referencePrice: 129.90
+        stock: 42
+        inStock: true

@@ -31,6 +31,8 @@ public enum ResponseCodeEnum {
             "A catalog synchronization is already in progress"),
     CATALOG_SYNC_INVALID_PARAMETER("SLHD_RETR_00013", HttpStatus.UNPROCESSABLE_CONTENT,
             "The catalog synchronization parameters are invalid"),
+    INVALID_METADATA_FILTER("SLHD_RETR_00014", HttpStatus.UNPROCESSABLE_CONTENT,
+            "The metadata filter parameters are invalid"),
     DATABASE_UNAVAILABLE("SLHD_DBAS_00001", HttpStatus.SERVICE_UNAVAILABLE, "The database is not available"),
     DATABASE_MIGRATION_FAILED("SLHD_DBAS_00002", HttpStatus.INTERNAL_SERVER_ERROR,
             "A module schema migration failed"),

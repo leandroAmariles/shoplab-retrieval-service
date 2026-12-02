@@ -1,5 +1,6 @@
 package com.shoplab.retrieval.application.port.in;
 
+import com.shoplab.retrieval.domain.model.MetadataFilterCriteria;
 import com.shoplab.retrieval.domain.model.SearchResult;
 import java.util.List;
 import reactor.core.publisher.Mono;
@@ -12,6 +13,14 @@ public interface SearchChunksServicePort {
      * {@code limit} uses the configured one.
      */
     Mono<List<SearchResult>> search(String query, Integer limit);
+
+    /**
+     * Finds the chunks closest to the query matching {@code filters} among those that have a vector from the
+     * configured model.
+     */
+    default Mono<List<SearchResult>> search(String query, Integer limit, MetadataFilterCriteria filters) {
+        return search(query, limit);
+    }
 
     /**
      * The embedding model the search compares with: only chunks with a vector from this model can be found

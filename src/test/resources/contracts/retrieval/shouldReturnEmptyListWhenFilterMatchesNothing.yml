@@ -1,0 +1,17 @@
+name: should_return_empty_list_when_filter_matches_nothing
+description: Returns 200 OK with empty results when valid metadata filters match no chunks
+request:
+  method: GET
+  urlPath: /api/knowledge/search
+  queryParameters:
+    query: reloj
+    limit: 5
+    sourceType: PRODUCT
+    maxPrice: 0.01
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    model: bge-m3
+    results: []

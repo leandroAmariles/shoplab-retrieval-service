@@ -1,0 +1,24 @@
+name: should_return_filtered_product_chunks
+description: Returns product chunks via /api/knowledge/search when sourceType=PRODUCT with metadata filters
+request:
+  method: GET
+  urlPath: /api/knowledge/search
+  queryParameters:
+    query: zapatillas lluvia
+    limit: 5
+    sourceType: PRODUCT
+    maxPrice: 200
+    inStock: true
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    model: bge-m3
+    results:
+      - source: catalog:olist
+        title: Fashion shoes
+        section: Ref. 1e9e8ef0 · R$ 129.90 · En stock (42)
+        position: 1042
+        score: 0.78
+        text: Categoría Calzado y moda | fashion shoes. Precio de referencia 129.90 BRL. Disponibilidad en stock (42 unidades).
