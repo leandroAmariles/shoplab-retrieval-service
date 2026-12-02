@@ -44,6 +44,10 @@ class JdbcFilteredVectorStoreIntegrationTests {
 
     @BeforeEach
     void seedData() {
+        // The server is shared with the other persistence tests, whose inserts and deletes leave dead entries in the
+        // HNSW indexes until a vacuum. Past ef_search (40) entries the index search stops being exact and, filtered,
+        // can come back empty: this test is about the filters, so it starts from a vacuumed table.
+        jdbc.execute("VACUUM retrieval.chunk");
         queryVector = DeterministicEmbeddingPort.vectorFor("zapatillas y devoluciones");
         String vectorLiteral = VectorLiteral.of(queryVector);
         String otherVectorLiteral = VectorLiteral.of(DeterministicEmbeddingPort.vectorFor("otro modelo"));
