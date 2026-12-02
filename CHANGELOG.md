@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/leandroAmariles/shoplab-retrieval-service/compare/v0.4.0...v0.5.0) (2026-12-02)
+
+
+### Features
+
+* **search:** [LAB-35] add hybrid search with full-text branch and RRF fusion ([#17](https://github.com/leandroAmariles/shoplab-retrieval-service/issues/17)) ([72634c8](https://github.com/leandroAmariles/shoplab-retrieval-service/commit/72634c87ae562643998300a9cdd348af966a6121))
+
 ## [0.4.0](https://github.com/leandroAmariles/shoplab-retrieval-service/compare/v0.3.0...v0.4.0) (2026-12-02)
 
 
