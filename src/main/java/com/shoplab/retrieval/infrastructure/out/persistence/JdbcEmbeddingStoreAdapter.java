@@ -96,8 +96,7 @@ public class JdbcEmbeddingStoreAdapter implements EmbeddingStorePort {
                    c.source_type, c.external_id,
                    c.metadata ->> 'category' AS category,
                    c.metadata ->> 'category_en' AS category_en,
-                   CASE WHEN c.metadata ? 'reference_price'
-                             AND jsonb_typeof(c.metadata -> 'reference_price') = 'number'
+                   CASE WHEN jsonb_typeof(c.metadata -> 'reference_price') = 'number'
                         THEN (c.metadata ->> 'reference_price')::numeric
                         ELSE NULL END AS reference_price,
                    COALESCE((c.metadata ->> 'stock')::integer, 0) AS stock,
@@ -203,20 +202,17 @@ public class JdbcEmbeddingStoreAdapter implements EmbeddingStorePort {
             params.addValue("category", criteria.category());
         }
         if (criteria.minPrice() != null) {
-            sql.append(" AND c.metadata ? 'reference_price' "
-                    + "AND jsonb_typeof(c.metadata -> 'reference_price') = 'number' "
+            sql.append(" AND jsonb_typeof(c.metadata -> 'reference_price') = 'number' "
                     + "AND (c.metadata ->> 'reference_price')::numeric >= :minPrice");
             params.addValue("minPrice", criteria.minPrice());
         }
         if (criteria.maxPrice() != null) {
-            sql.append(" AND c.metadata ? 'reference_price' "
-                    + "AND jsonb_typeof(c.metadata -> 'reference_price') = 'number' "
+            sql.append(" AND jsonb_typeof(c.metadata -> 'reference_price') = 'number' "
                     + "AND (c.metadata ->> 'reference_price')::numeric <= :maxPrice");
             params.addValue("maxPrice", criteria.maxPrice());
         }
         if (criteria.inStock() != null) {
-            sql.append(" AND c.metadata ? 'in_stock' "
-                    + "AND jsonb_typeof(c.metadata -> 'in_stock') = 'boolean' "
+            sql.append(" AND jsonb_typeof(c.metadata -> 'in_stock') = 'boolean' "
                     + "AND (c.metadata ->> 'in_stock')::boolean = :inStock");
             params.addValue("inStock", criteria.inStock());
         }

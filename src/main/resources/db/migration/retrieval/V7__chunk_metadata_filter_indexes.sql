@@ -38,11 +38,9 @@ CREATE INDEX IF NOT EXISTS chunk_product_category_en_lower_idx
 CREATE INDEX IF NOT EXISTS chunk_product_in_stock_idx
     ON chunk (((metadata->>'in_stock')::boolean))
     WHERE source_type = 'PRODUCT'
-      AND metadata ? 'in_stock'
       AND jsonb_typeof(metadata->'in_stock') = 'boolean';
 
 CREATE INDEX IF NOT EXISTS chunk_product_reference_price_idx
     ON chunk (((metadata->>'reference_price')::numeric))
     WHERE source_type = 'PRODUCT'
-      AND metadata ? 'reference_price'
       AND jsonb_typeof(metadata->'reference_price') = 'number';

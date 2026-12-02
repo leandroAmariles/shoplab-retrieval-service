@@ -109,8 +109,7 @@ public class JdbcCatalogChunkStoreAdapter implements CatalogChunkStorePort {
                    1 - (embedding <=> CAST(:queryVector AS public.vector)) AS score,
                    metadata ->> 'category' AS category,
                    metadata ->> 'category_en' AS category_en,
-                   CASE WHEN metadata ? 'reference_price'
-                             AND jsonb_typeof(metadata -> 'reference_price') = 'number'
+                   CASE WHEN jsonb_typeof(metadata -> 'reference_price') = 'number'
                         THEN (metadata ->> 'reference_price')::numeric
                         ELSE NULL END AS reference_price,
                    COALESCE((metadata ->> 'stock')::integer, 0) AS stock,
@@ -295,20 +294,17 @@ public class JdbcCatalogChunkStoreAdapter implements CatalogChunkStorePort {
                 params.addValue("category", filters.category());
             }
             if (filters.minPrice() != null) {
-                sql.append(" AND metadata ? 'reference_price' "
-                        + "AND jsonb_typeof(metadata -> 'reference_price') = 'number' "
+                sql.append(" AND jsonb_typeof(metadata -> 'reference_price') = 'number' "
                         + "AND (metadata ->> 'reference_price')::numeric >= :minPrice");
                 params.addValue("minPrice", filters.minPrice());
             }
             if (filters.maxPrice() != null) {
-                sql.append(" AND metadata ? 'reference_price' "
-                        + "AND jsonb_typeof(metadata -> 'reference_price') = 'number' "
+                sql.append(" AND jsonb_typeof(metadata -> 'reference_price') = 'number' "
                         + "AND (metadata ->> 'reference_price')::numeric <= :maxPrice");
                 params.addValue("maxPrice", filters.maxPrice());
             }
             if (filters.inStock() != null) {
-                sql.append(" AND metadata ? 'in_stock' "
-                        + "AND jsonb_typeof(metadata -> 'in_stock') = 'boolean' "
+                sql.append(" AND jsonb_typeof(metadata -> 'in_stock') = 'boolean' "
                         + "AND (metadata ->> 'in_stock')::boolean = :inStock");
                 params.addValue("inStock", filters.inStock());
             }
