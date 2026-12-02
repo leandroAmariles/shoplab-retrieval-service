@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/leandroAmariles/shoplab-retrieval-service/compare/v0.3.0...v0.4.0) (2026-12-02)
+
+
+### Features
+
+* **search:** [LAB-36] filter the vector search by metadata ([#15](https://github.com/leandroAmariles/shoplab-retrieval-service/issues/15)) ([9194ec2](https://github.com/leandroAmariles/shoplab-retrieval-service/commit/9194ec236253440e74a920fd4f036f0dcbe72e09))
+
 ## [0.3.0](https://github.com/leandroAmariles/shoplab-retrieval-service/compare/v0.2.0...v0.3.0) (2026-12-01)
 
 
