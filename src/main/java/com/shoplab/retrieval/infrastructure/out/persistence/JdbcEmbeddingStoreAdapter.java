@@ -174,51 +174,14 @@ public class JdbcEmbeddingStoreAdapter implements EmbeddingStorePort {
                     .addValue("sourceType", criteria.sourceType().name())
                     .addValue("embeddingModel", model)
                     .addValue("limit", limit);
-            appendMetadataPredicates(sql, params, criteria);
+            ChunkFilterSql.append(sql, params, criteria, "c.");
             sql.append(" ORDER BY c.embedding <=> CAST(:queryVector AS public.vector) LIMIT :limit");
             return namedJdbc.query(sql.toString(), params, (rs, row) -> mapFilteredSearchResult(rs));
         })).onErrorMap(JdbcEmbeddingStoreAdapter::isDatabaseFailure, JdbcEmbeddingStoreAdapter::unavailable);
     }
 
-    private static void appendMetadataPredicates(StringBuilder sql, MapSqlParameterSource params,
-            MetadataFilterCriteria criteria) {
-        if (criteria.sourceType() == ChunkSourceType.KNOWLEDGE) {
-            sql.append(" AND d.source_type = 'KNOWLEDGE'");
-            if (!criteria.topics().isEmpty()) {
-                sql.append(" AND c.metadata ->> 'topic' IN (:topics)");
-                params.addValue("topics", criteria.topics());
-            }
-            if (criteria.documentType() != null) {
-                sql.append(" AND c.metadata ->> 'type' = :documentType");
-                params.addValue("documentType", criteria.documentType());
-            }
-            return;
-        }
-        if (criteria.category() != null) {
-            sql.append(" AND (lower(replace(COALESCE(c.metadata ->> 'category', ''), '_', ' ')) = "
-                    + "lower(replace(:category, '_', ' ')) "
-                    + "OR lower(replace(COALESCE(c.metadata ->> 'category_en', ''), '_', ' ')) = "
-                    + "lower(replace(:category, '_', ' ')))");
-            params.addValue("category", criteria.category());
-        }
-        if (criteria.minPrice() != null) {
-            sql.append(" AND jsonb_typeof(c.metadata -> 'reference_price') = 'number' "
-                    + "AND (c.metadata ->> 'reference_price')::numeric >= :minPrice");
-            params.addValue("minPrice", criteria.minPrice());
-        }
-        if (criteria.maxPrice() != null) {
-            sql.append(" AND jsonb_typeof(c.metadata -> 'reference_price') = 'number' "
-                    + "AND (c.metadata ->> 'reference_price')::numeric <= :maxPrice");
-            params.addValue("maxPrice", criteria.maxPrice());
-        }
-        if (criteria.inStock() != null) {
-            sql.append(" AND jsonb_typeof(c.metadata -> 'in_stock') = 'boolean' "
-                    + "AND (c.metadata ->> 'in_stock')::boolean = :inStock");
-            params.addValue("inStock", criteria.inStock());
-        }
-    }
-
-    private static SearchResult mapFilteredSearchResult(ResultSet rs) throws SQLException {
+    /** Shared with the lexical branch: both rank the same rows and must present them the same way. */
+    static SearchResult mapFilteredSearchResult(ResultSet rs) throws SQLException {
         String sourceType = rs.getString("source_type");
         String title = rs.getString("title");
         String section = rs.getString("section");

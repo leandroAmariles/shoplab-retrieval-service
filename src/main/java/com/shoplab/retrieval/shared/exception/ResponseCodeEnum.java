@@ -33,6 +33,8 @@ public enum ResponseCodeEnum {
             "The catalog synchronization parameters are invalid"),
     INVALID_METADATA_FILTER("SLHD_RETR_00014", HttpStatus.UNPROCESSABLE_CONTENT,
             "The metadata filter parameters are invalid"),
+    INVALID_SEARCH_MODE("SLHD_RETR_00015", HttpStatus.UNPROCESSABLE_CONTENT,
+            "The search mode is not supported: use VECTOR or HYBRID"),
     DATABASE_UNAVAILABLE("SLHD_DBAS_00001", HttpStatus.SERVICE_UNAVAILABLE, "The database is not available"),
     DATABASE_MIGRATION_FAILED("SLHD_DBAS_00002", HttpStatus.INTERNAL_SERVER_ERROR,
             "A module schema migration failed"),

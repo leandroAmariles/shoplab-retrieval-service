@@ -6,10 +6,13 @@ import com.shoplab.retrieval.application.port.in.SyncCatalogServicePort;
 import com.shoplab.retrieval.application.usecase.MetadataFilterValidator;
 import com.shoplab.retrieval.domain.model.CatalogSyncCommand;
 import com.shoplab.retrieval.domain.model.MetadataFilterCriteria;
+import com.shoplab.retrieval.domain.model.ProductSearchResult;
 import com.shoplab.retrieval.domain.model.enums.ChunkSourceType;
+import com.shoplab.retrieval.domain.model.enums.SearchMode;
 import com.shoplab.retrieval.infrastructure.in.rest.dto.CatalogSyncStatusResponse;
 import com.shoplab.retrieval.infrastructure.in.rest.dto.ProductSearchResponse;
 import com.shoplab.retrieval.infrastructure.in.rest.util.mapper.CatalogResponseMapper;
+import java.util.List;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -62,18 +65,28 @@ public class CatalogSearchController {
             @RequestParam(name = "category", required = false) String category,
             @RequestParam(name = "minPrice", required = false) String minPrice,
             @RequestParam(name = "maxPrice", required = false) String maxPrice,
-            @RequestParam(name = "inStock", required = false) String inStock) {
+            @RequestParam(name = "inStock", required = false) String inStock,
+            @RequestParam(name = "searchMode", required = false) String searchMode) {
         boolean hasFilterParams = category != null || minPrice != null || maxPrice != null || inStock != null;
-        if (!hasFilterParams) {
+        if (!hasFilterParams && searchMode == null) {
             return searchProducts.search(query, limit)
                     .map(results -> CatalogResponseMapper.toSearchResponse(searchProducts.embeddingModel(), results));
         }
         return Mono.defer(() -> {
-            MetadataFilterCriteria criteria = filterValidator.parseAndValidate(
-                    ChunkSourceType.PRODUCT.name(), null, null, category, minPrice, maxPrice, inStock,
-                    ChunkSourceType.PRODUCT, true);
-            return searchProducts.search(query, limit, criteria);
-        }).map(results -> CatalogResponseMapper.toSearchResponse(searchProducts.embeddingModel(), results));
+            SearchMode mode = filterValidator.parseSearchMode(searchMode);
+            MetadataFilterCriteria criteria = hasFilterParams
+                    ? filterValidator.parseAndValidate(ChunkSourceType.PRODUCT.name(), null, null, category,
+                            minPrice, maxPrice, inStock, ChunkSourceType.PRODUCT, true)
+                    : MetadataFilterCriteria.defaultProduct();
+            if (mode == SearchMode.HYBRID) {
+                return searchProducts.searchHybrid(query, limit, criteria).map(outcome ->
+                        CatalogResponseMapper.toHybridSearchResponse(searchProducts.embeddingModel(), outcome));
+            }
+            Mono<List<ProductSearchResult>> results = hasFilterParams
+                    ? searchProducts.search(query, limit, criteria) : searchProducts.search(query, limit);
+            return results.map(found ->
+                    CatalogResponseMapper.toSearchResponse(searchProducts.embeddingModel(), found));
+        });
     }
 
     @PostMapping("/catalog/sync")

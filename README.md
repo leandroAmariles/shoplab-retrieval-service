@@ -10,6 +10,8 @@ La base de conocimiento de ShopLab Helpdesk: documentos, sus vectores y la búsq
 | `POST /api/documents` | sube un PDF o Markdown (máximo 10 MiB), lo trocea `ingest` y se indexa |
 | `GET /api/documents` | lista los documentos y su estado de indexado |
 | `GET /api/knowledge/search?query=&limit=` | búsqueda por similitud, sin umbral |
+| `GET /api/knowledge/search?query=&limit=&searchMode=HYBRID` | además de la similitud, busca por texto completo y fusiona con RRF (LAB-35) |
+| `GET /api/knowledge/products/search?query=&searchMode=HYBRID` | lo mismo para el catálogo |
 
 El contrato está en `shoplab-contracts` (`openapi/retrieval/v1`). Los stubs que usan los consumidores son
 `com.shoplab:shoplab-retrieval-service:<versión>:stubs`. No hay autenticación hasta que exista el login (LAB-61).
@@ -25,6 +27,29 @@ El contrato está en `shoplab-contracts` (`openapi/retrieval/v1`). Los stubs que
 
 `SHOPLAB_RETRIEVAL_EMBEDDING_MODEL_NAME` debe ser el modelo de los vectores guardados; si no, la búsqueda responde
 vacío. El esquema `retrieval` se migra al arrancar y la extensión `vector` debe poder crearse o existir ya.
+
+## Búsqueda híbrida (LAB-35)
+
+`searchMode` es opcional: sin él (o con `VECTOR`) la respuesta es la de siempre; `HYBRID` fusiona la búsqueda vectorial con
+una de texto completo (`retrieval.chunk_lexical`, índice GIN, configuración `shoplab_fts`) mediante Reciprocal Rank
+Fusion. Un modo desconocido responde `422 SLHD_RETR_00015`. La respuesta híbrida añade `mode`, `degraded`,
+`degradationReason`, `vectorCandidates`, `lexicalCandidates` y, por resultado, `fusedScore` y `branches`. Si falla el
+modelo de embeddings responde solo la rama léxica (`degraded=true`) y si falla la léxica, solo la vectorial.
+
+| Propiedad | Variable | Por defecto |
+|---|---|---|
+| `shoplab.retrieval.hybrid.rrf-k` | `SHOPLAB_RETRIEVAL_HYBRID_RRF_K` | `60` |
+| `shoplab.retrieval.hybrid.candidate-multiplier` | `SHOPLAB_RETRIEVAL_HYBRID_CANDIDATE_MULTIPLIER` | `4` |
+| `shoplab.retrieval.hybrid.min-candidates` | `SHOPLAB_RETRIEVAL_HYBRID_MIN_CANDIDATES` | `20` |
+| `shoplab.retrieval.hybrid.max-candidates` | `SHOPLAB_RETRIEVAL_HYBRID_MAX_CANDIDATES` | `200` |
+| `shoplab.retrieval.hybrid.branch-timeout` | `SHOPLAB_RETRIEVAL_HYBRID_BRANCH_TIMEOUT` | `5s` |
+| `shoplab.retrieval.hybrid.max-query-chars` | `SHOPLAB_RETRIEVAL_HYBRID_MAX_QUERY_CHARS` | `512` |
+| `shoplab.retrieval.hybrid.catalog-ignored-terms` | `SHOPLAB_RETRIEVAL_HYBRID_CATALOG_IGNORED_TERMS` | `producto,catalogo,categoria,precio,referencia,brl,disponibilidad,stock,unidades,agotado` |
+
+La migración `V8` crea `chunk_lexical` y la rellena desde los fragmentos existentes (sin recalcular embeddings); se aplica
+sola al arrancar. Métricas: `retrieval.search.hybrid`, `retrieval.search.hybrid.branch.duration`,
+`retrieval.search.hybrid.contribution` y `retrieval.search.hybrid.degraded`, con etiquetas acotadas y sin el texto de la
+consulta. Decisión: [ADR-0038](https://github.com/leandroAmariles/shoplab-helpdesk/blob/main/docs/adr/0038-busqueda-hibrida-tsvector-rrf.md).
 
 ## Construir y probar
 

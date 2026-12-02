@@ -1,0 +1,42 @@
+name: should_return_degraded_hybrid_results
+description: >
+  With the embedding model unavailable the hybrid search still answers 200 from the full-text branch alone and says
+  so with degraded=true and the reason
+request:
+  method: GET
+  urlPath: /api/knowledge/search
+  queryParameters:
+    query: boleto vencido
+    searchMode: HYBRID
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    model: bge-m3
+    mode: HYBRID
+    degraded: true
+    degradationReason: EMBEDDING_TIMEOUT
+    vectorCandidates: 0
+    lexicalCandidates: 1
+    results:
+      - source: payments-03-boleto-and-vouchers.md
+        title: Boleto y vales
+        section: Vencimiento
+        position: 1
+        score: 0.0
+        text: El boleto vence a los 3 días corridos.
+        fusedScore: 0.0164
+        branches:
+          - LEXICAL
+  matchers:
+    body:
+      - path: $.degradationReason
+        type: by_regex
+        value: "EMBEDDING_(TIMEOUT|FAILURE|BUDGET)|LEXICAL_(TIMEOUT|FAILURE)"
+      - path: $.results
+        type: by_type
+        minOccurrence: 1
+      - path: $.results[0].branches
+        type: by_type
+        minOccurrence: 1

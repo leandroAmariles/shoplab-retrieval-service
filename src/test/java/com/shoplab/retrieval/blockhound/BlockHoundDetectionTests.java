@@ -2,6 +2,15 @@ package com.shoplab.retrieval.blockhound;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shoplab.retrieval.application.port.out.EmbeddingMetricsPort;
+import com.shoplab.retrieval.application.usecase.HybridSearchExecutor;
+import com.shoplab.retrieval.domain.model.RankFusionSettings;
+import com.shoplab.retrieval.domain.model.enums.ChunkSourceType;
+import com.shoplab.retrieval.domain.model.enums.IndexOutcome;
+import com.shoplab.retrieval.shared.infrastructure.out.blocking.BlockingCalls;
+import com.shoplab.retrieval.support.DeterministicEmbeddingPort;
+import java.time.Duration;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import reactor.blockhound.BlockingOperationError;
 import reactor.core.publisher.Mono;
@@ -31,6 +40,55 @@ class BlockHoundDetectionTests {
         }).subscribeOn(Schedulers.boundedElastic());
 
         StepVerifier.create(blocking).expectNext(1).verifyComplete();
+    }
+
+    private static HybridSearchExecutor hybridExecutor() {
+        EmbeddingMetricsPort silent = new EmbeddingMetricsPort() {
+            @Override
+            public void recordBatch(IndexOutcome outcome, Duration elapsed) {
+            }
+
+            @Override
+            public void recordDocument(IndexOutcome outcome) {
+            }
+
+            @Override
+            public void recordSearch(Duration elapsed) {
+            }
+        };
+        return new HybridSearchExecutor(new DeterministicEmbeddingPort("bge-m3"), silent,
+                new RankFusionSettings(60, 4, 20, 200, Duration.ofSeconds(2), 512, List.of()));
+    }
+
+    @Test
+    void bothBranchesOfAHybridSearchThatGoThroughBlockingCallsNeverBlockTheEventLoop() {
+        Mono<?> search = hybridExecutor().execute("boleto", 3, ChunkSourceType.KNOWLEDGE, String::valueOf,
+                new HybridSearchExecutor.Branches<String>(
+                        (vector, candidates) -> BlockingCalls.call(() -> {
+                            Thread.sleep(10);
+                            return List.of("a", "b");
+                        }),
+                        (vector, candidates) -> BlockingCalls.call(() -> {
+                            Thread.sleep(10);
+                            return List.of("b", "c");
+                        }))).subscribeOn(Schedulers.parallel());
+
+        StepVerifier.create(search).expectNextCount(1).verifyComplete();
+    }
+
+    @Test
+    void aHybridBranchThatBlocksOutsideBlockingCallsIsDetected() {
+        Mono<?> search = hybridExecutor().execute("boleto", 3, ChunkSourceType.KNOWLEDGE, String::valueOf,
+                new HybridSearchExecutor.Branches<String>(
+                        (vector, candidates) -> Mono.fromCallable(() -> {
+                            Thread.sleep(10);
+                            return List.of("a");
+                        }),
+                        (vector, candidates) -> Mono.just(List.of("b")))).subscribeOn(Schedulers.parallel());
+
+        StepVerifier.create(search)
+                .expectErrorSatisfies(error -> assertThat(rootOf(error)).isInstanceOf(BlockingOperationError.class))
+                .verify();
     }
 
     private static Throwable rootOf(Throwable error) {

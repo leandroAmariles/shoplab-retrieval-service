@@ -1,0 +1,19 @@
+name: should_reject_unknown_search_mode_with_422
+description: Rejects a searchMode that is neither VECTOR nor HYBRID with SLHD_RETR_00015 (422) before any search runs
+request:
+  method: GET
+  urlPath: /api/knowledge/search
+  queryParameters:
+    query: plazo devolucion
+    searchMode: FULLTEXT
+response:
+  status: 422
+  headers:
+    Content-Type: application/json
+  body:
+    code: SLHD_RETR_00015
+  matchers:
+    body:
+      - path: $.message
+        type: by_regex
+        value: ".+"
