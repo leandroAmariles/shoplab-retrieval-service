@@ -11,6 +11,7 @@ import com.shoplab.retrieval.shared.exception.ExceptionUtil;
 import com.shoplab.retrieval.shared.exception.ResponseCodeEnum;
 import com.shoplab.retrieval.shared.infrastructure.out.blocking.BlockingCalls;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -113,7 +114,8 @@ public class JdbcLexicalSearchAdapter implements LexicalSearchPort {
 
     public JdbcLexicalSearchAdapter(JdbcTemplate jdbc, RetrievalHybridProperties properties) {
         this.settings = properties.settings();
-        JdbcTemplate bounded = new JdbcTemplate(jdbc.getDataSource());
+        JdbcTemplate bounded = new JdbcTemplate(
+                Objects.requireNonNull(jdbc.getDataSource(), "the lexical search needs a data source"));
         // The branch gives up after its timeout; the database must not keep working on an answer nobody waits for.
         bounded.setQueryTimeout((int) Math.max(1, settings.branchTimeout().toSeconds()
                 + (settings.branchTimeout().toMillisPart() > 0 ? 1 : 0)));
