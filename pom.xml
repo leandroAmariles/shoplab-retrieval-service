@@ -11,7 +11,7 @@
 
     <groupId>com.shoplab</groupId>
     <artifactId>shoplab-retrieval-service</artifactId>
-    <version>0.5.0</version>
+    <version>0.5.1</version>
     <name>shoplab-retrieval-service</name>
     <description>Knowledge base of ShopLab: documents, vectors and search (LAB-129)</description>
 
