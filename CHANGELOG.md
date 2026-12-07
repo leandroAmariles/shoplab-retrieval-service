@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/leandroAmariles/shoplab-retrieval-service/compare/v0.5.0...v0.5.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **search:** [LAB-155] require the data source of the lexical search ([#24](https://github.com/leandroAmariles/shoplab-retrieval-service/issues/24)) ([decbcbe](https://github.com/leandroAmariles/shoplab-retrieval-service/commit/decbcbe209160d8fda8a938880a8efbb08418683))
+
 ## [0.5.0](https://github.com/leandroAmariles/shoplab-retrieval-service/compare/v0.4.0...v0.5.0) (2026-12-02)
 
 
