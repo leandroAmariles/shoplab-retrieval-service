@@ -1,0 +1,1 @@
+Prueba de LAB-152; este PR se cierra sin fusionar.
