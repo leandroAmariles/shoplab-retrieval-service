@@ -22,6 +22,7 @@ import com.shoplab.retrieval.shared.exception.HelpdeskException;
 import com.shoplab.retrieval.shared.exception.ResponseCodeEnum;
 import com.shoplab.retrieval.support.DeterministicEmbeddingPort;
 import com.shoplab.retrieval.support.PostgresTest;
+import com.shoplab.retrieval.support.SharedPostgres;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
@@ -100,8 +101,7 @@ class EmbeddingFlowIntegrationTests {
     @Autowired
     private EmbeddingPort embeddingPort;
 
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = SharedPostgres.jdbcTemplate();
 
     @BeforeEach
     void stubTheIngestService() {

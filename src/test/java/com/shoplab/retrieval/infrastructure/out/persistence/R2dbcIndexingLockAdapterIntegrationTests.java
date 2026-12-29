@@ -15,7 +15,6 @@ import com.shoplab.retrieval.domain.model.enums.IndexScope;
 import com.shoplab.retrieval.support.DeterministicEmbeddingPort;
 import com.shoplab.retrieval.support.ReactivePersistenceIntegrationTestBase;
 import com.shoplab.retrieval.support.SharedPostgres;
-import com.zaxxer.hikari.HikariDataSource;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -51,8 +50,7 @@ class R2dbcIndexingLockAdapterIntegrationTests extends ReactivePersistenceIntegr
     @Autowired
     private R2dbcEmbeddingStoreAdapter store;
 
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = SharedPostgres.jdbcTemplate();
 
     @BeforeEach
     @AfterEach
@@ -170,7 +168,7 @@ class R2dbcIndexingLockAdapterIntegrationTests extends ReactivePersistenceIntegr
                         "--spring.r2dbc.pool.max-size=3",
                         "--shoplab.retrieval.embedding.auto-index=false",
                         "--spring.main.banner-mode=off")) {
-            assertThat(context.getBean(HikariDataSource.class).getJdbcUrl()).contains(port);
+            assertThat(context.getEnvironment().getProperty("spring.datasource.url")).contains(port);
             assertThat(context.getEnvironment().getProperty("spring.r2dbc.url")).contains(port);
             assertThat(context.getBean(DatabaseClient.class).sql("SELECT current_database() AS name").map(row -> row
                     .get("name", String.class)).one().block(TIMEOUT)).isEqualTo(postgres.getDatabaseName());

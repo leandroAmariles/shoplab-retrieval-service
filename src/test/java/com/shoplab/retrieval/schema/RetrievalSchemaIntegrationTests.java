@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shoplab.retrieval.support.PostgresTest;
+import com.shoplab.retrieval.support.SharedPostgres;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -14,12 +15,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** The documents and vectorized chunks of the knowledge base live in the retrieval schema (specs/LAB-19). */
@@ -35,11 +35,8 @@ class RetrievalSchemaIntegrationTests {
             VALUES (?, ?, ?, ?::public.vector, ?, ?::jsonb)
             """;
 
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = SharedPostgres.jdbcTemplate();
 
-    @Autowired
-    private PlatformTransactionManager transactionManager;
 
     /**
      * Removes the rows of the test and vacuums: an HNSW index keeps the entries of deleted rows until a vacuum, and a
@@ -386,7 +383,7 @@ class RetrievalSchemaIntegrationTests {
         String query = constantVector(DIMENSIONS, 0.5);
         String sql = "SELECT id FROM retrieval.chunk ORDER BY embedding <=> '" + query + "'::public.vector LIMIT 5";
 
-        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+        new TransactionTemplate(new DataSourceTransactionManager(jdbc.getDataSource())).executeWithoutResult(status -> {
             jdbc.execute("SET LOCAL enable_seqscan = off");
             String plan = String.join("\n", jdbc.queryForList("EXPLAIN " + sql, String.class));
             jdbc.queryForList(sql, UUID.class);

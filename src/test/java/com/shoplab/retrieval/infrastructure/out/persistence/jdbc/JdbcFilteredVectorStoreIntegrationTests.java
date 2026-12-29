@@ -25,7 +25,7 @@ import reactor.test.StepVerifier;
  * predicates, active embedding_model isolation, and hnsw.iterative_scan against real pgvector (specs/LAB-36).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
-        properties = "shoplab.retrieval.embedding.auto-index=false")
+        properties = {"shoplab.persistence.mode=jdbc", "shoplab.retrieval.embedding.auto-index=false"})
 @PostgresTest
 class JdbcFilteredVectorStoreIntegrationTests {
 

@@ -14,6 +14,7 @@ import com.shoplab.retrieval.domain.model.IngestedDocument;
 import com.shoplab.retrieval.shared.exception.HelpdeskException;
 import com.shoplab.retrieval.shared.exception.ResponseCodeEnum;
 import com.shoplab.retrieval.support.PostgresTest;
+import com.shoplab.retrieval.support.SharedPostgres;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.AfterEach;
@@ -57,8 +58,7 @@ class IngestDocumentFlowIntegrationTests {
     @Autowired
     private IngestDocumentServicePort useCase;
 
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = SharedPostgres.jdbcTemplate();
 
     @Autowired
     private MeterRegistry meters;

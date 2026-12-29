@@ -42,16 +42,23 @@ class ArchitectureTests {
     }
 
     /**
-     * Nothing touches JDBC except Flyway and the legacy adapters kept for the {@code jdbc} mode (ADR-0041), so the new
-     * R2DBC adapters stay checked. {@code SpringAiEmbeddingAdapter} (it bridges the blocking Spring AI client with
-     * {@code BlockingCalls}) and the {@code ChunkFilterSql} of the vector search go with LAB-139, and then the
-     * exceptions of this rule go too.
+     * Nothing touches JDBC except Flyway and the legacy adapters kept for the {@code jdbc} mode (ADR-0041), so the
+     * R2DBC adapters and the embedding client stay checked. These exceptions go with the legacy adapters (LAB-142).
      */
     @Test
     void nothingTouchesJdbcOutsideFlywayAndTheLegacyAdapters() {
         ReactivePersistenceArchitectureRules.noJdbcOutsideFlyway(
                 List.of("..infrastructure.out.persistence.jdbc..", "..shared.infrastructure.out.blocking.."),
-                List.of("DatabaseConfig", "SpringAiEmbeddingAdapter")).check(CLASSES);
+                List.of("DatabaseConfig")).check(CLASSES);
+    }
+
+    /** The R2DBC adapters and the embedding client are reactive all the way: they never hop to another scheduler. */
+    @Test
+    void theReactiveAdaptersDoNotUseSchedulers() {
+        noClasses().that().resideInAnyPackage("..infrastructure.out.persistence..", "..infrastructure.out.embedding..")
+                .and().resideOutsideOfPackage("..infrastructure.out.persistence.jdbc..")
+                .should().dependOnClassesThat().haveFullyQualifiedName("reactor.core.scheduler.Schedulers")
+                .check(CLASSES);
     }
 
     /** The legacy adapters are reached through their ports and the persistence mode, never by name. */

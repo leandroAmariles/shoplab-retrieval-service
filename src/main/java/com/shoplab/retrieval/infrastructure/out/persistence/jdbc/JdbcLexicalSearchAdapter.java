@@ -12,6 +12,7 @@ import com.shoplab.retrieval.shared.exception.ResponseCodeEnum;
 import com.shoplab.retrieval.shared.infrastructure.out.blocking.BlockingCalls;
 import java.util.List;
 import java.util.Objects;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -30,6 +31,7 @@ import reactor.core.publisher.Mono;
  */
 @Component
 @DependsOn("moduleSchemaMigrator")
+@ConditionalOnProperty(name = "shoplab.persistence.mode", havingValue = "jdbc")
 public class JdbcLexicalSearchAdapter implements LexicalSearchPort {
 
     private static final String QUERY_TERMS = """

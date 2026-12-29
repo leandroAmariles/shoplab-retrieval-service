@@ -14,6 +14,7 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -25,11 +26,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 import reactor.core.publisher.Mono;
 
 /**
- * The similarity search over the chunks of the {@code retrieval} schema. It is always active, in both persistence
- * modes, until LAB-139 migrates the search to R2DBC. Blocking JDBC runs through {@link BlockingCalls}.
+ * The similarity search over the chunks of the {@code retrieval} schema. Active only with
+ * {@code shoplab.persistence.mode=jdbc}, the way back of ADR-0041.
+ * Blocking JDBC runs through {@link BlockingCalls}.
  */
 @Component
 @DependsOn("moduleSchemaMigrator")
+@ConditionalOnProperty(name = "shoplab.persistence.mode", havingValue = "jdbc")
 public class JdbcKnowledgeVectorSearchAdapter implements KnowledgeVectorSearchPort {
 
     private static final String SEARCH = """

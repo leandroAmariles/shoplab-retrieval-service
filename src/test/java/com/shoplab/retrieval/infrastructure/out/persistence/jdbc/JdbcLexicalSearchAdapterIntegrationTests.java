@@ -27,7 +27,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /** The full-text branch against real PostgreSQL: exact terms, accents, hostile input, filters and plan (LAB-35). */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
-        properties = "shoplab.retrieval.embedding.auto-index=false")
+        properties = {"shoplab.persistence.mode=jdbc", "shoplab.retrieval.embedding.auto-index=false"})
 @PostgresTest
 class JdbcLexicalSearchAdapterIntegrationTests {
 

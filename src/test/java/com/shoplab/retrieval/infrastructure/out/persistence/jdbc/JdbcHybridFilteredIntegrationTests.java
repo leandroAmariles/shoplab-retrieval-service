@@ -49,7 +49,7 @@ import reactor.core.publisher.Mono;
  * branches (specs/LAB-35 FR-006, FR-011): a chunk that does not meet them is never returned by either branch.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
-        properties = "shoplab.retrieval.embedding.auto-index=false")
+        properties = {"shoplab.persistence.mode=jdbc", "shoplab.retrieval.embedding.auto-index=false"})
 @PostgresTest
 class JdbcHybridFilteredIntegrationTests {
 

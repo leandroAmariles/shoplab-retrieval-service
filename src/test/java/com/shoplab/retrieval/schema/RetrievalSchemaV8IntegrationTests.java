@@ -3,11 +3,11 @@ package com.shoplab.retrieval.schema;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shoplab.retrieval.support.PostgresTest;
+import com.shoplab.retrieval.support.SharedPostgres;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -19,8 +19,7 @@ class RetrievalSchemaV8IntegrationTests {
 
     private static final String CONFIG = "retrieval.shoplab_fts";
 
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = SharedPostgres.jdbcTemplate();
 
     @AfterEach
     void cleanup() {

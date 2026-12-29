@@ -94,6 +94,6 @@ class ServiceHttpBehaviourTests {
     @Test
     void readinessDependsOnTheDatabase() {
         client().get().uri("/actuator/health/readiness").exchange().expectStatus().isOk()
-                .expectBody().jsonPath("$.components.db.status").isEqualTo("UP");
+                .expectBody().jsonPath("$.components.r2dbc.status").isEqualTo("UP");
     }
 }

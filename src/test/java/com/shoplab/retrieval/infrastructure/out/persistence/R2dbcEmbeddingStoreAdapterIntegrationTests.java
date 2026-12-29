@@ -2,6 +2,7 @@ package com.shoplab.retrieval.infrastructure.out.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shoplab.retrieval.application.port.out.KnowledgeVectorSearchPort;
 import com.shoplab.retrieval.domain.model.ChunkEmbedding;
 import com.shoplab.retrieval.domain.model.IngestedDocument;
 import com.shoplab.retrieval.domain.model.ParsedChunk;
@@ -10,11 +11,11 @@ import com.shoplab.retrieval.domain.model.PendingDocument;
 import com.shoplab.retrieval.domain.model.SearchResult;
 import com.shoplab.retrieval.domain.model.enums.DocumentFormat;
 import com.shoplab.retrieval.domain.model.enums.IndexScope;
-import com.shoplab.retrieval.infrastructure.out.persistence.jdbc.JdbcKnowledgeVectorSearchAdapter;
 import com.shoplab.retrieval.shared.exception.HelpdeskException;
 import com.shoplab.retrieval.shared.exception.ResponseCodeEnum;
 import com.shoplab.retrieval.support.DeterministicEmbeddingPort;
 import com.shoplab.retrieval.support.ReactivePersistenceIntegrationTestBase;
+import com.shoplab.retrieval.support.SharedPostgres;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.sql.Connection;
 import java.time.Duration;
@@ -46,13 +47,11 @@ class R2dbcEmbeddingStoreAdapterIntegrationTests extends ReactivePersistenceInte
     private R2dbcKnowledgeBaseAdapter knowledgeBase;
 
     @Autowired
-    private JdbcKnowledgeVectorSearchAdapter search;
+    private KnowledgeVectorSearchPort search;
 
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = SharedPostgres.jdbcTemplate();
 
-    @Autowired
-    private DataSource dataSource;
+    private final DataSource dataSource = SharedPostgres.jdbcTemplate().getDataSource();
 
     @Autowired
     private MeterRegistry meters;
