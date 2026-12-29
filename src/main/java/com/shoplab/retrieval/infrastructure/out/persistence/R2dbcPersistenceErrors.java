@@ -14,7 +14,7 @@ import reactor.core.publisher.Mono;
 
 /**
  * The one place that turns the failures of the database into the typed exception of the service: any
- * {@link DataAccessException}, {@link R2dbcException} or {@link TransactionException} becomes a
+ * {@code DataAccessException}, {@code R2dbcException} or {@code TransactionException} becomes a
  * {@code TechnicalException(DATABASE_UNAVAILABLE)} that keeps the original as its cause. What the adapters raise
  * themselves (an invalid vector, for example) is already typed and passes through. Nothing here knows HTTP: the
  * handler of the service maps the exception to a response.

@@ -23,9 +23,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>The service reads and writes over R2DBC, and keeps JDBC for Flyway and for the legacy adapters of
  * {@code ..persistence.jdbc..} (rollback mode and search, until LAB-139). A {@code ConnectionFactory} switches off
- * Spring Boot's {@code DataSourceAutoConfiguration}, which is also what registers {@link DataSourceProperties} and the
+ * Spring Boot's {@code DataSourceAutoConfiguration}, which is also what registers {@code DataSourceProperties} and the
  * JDBC connection details, so this class declares everything JDBC itself. Tests that connect through
- * {@code @ServiceConnection} bring their own {@link JdbcConnectionDetails}; in production there is none and the
+ * {@code @ServiceConnection} bring their own {@code JdbcConnectionDetails}; in production there is none and the
  * {@code spring.datasource.*} properties are used. The {@code TransactionalOperator} of the R2DBC adapters and the
  * {@code R2dbcTransactionManager} stay in the hands of the auto-configuration.
  */
