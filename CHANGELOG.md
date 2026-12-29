@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/leandroAmariles/shoplab-retrieval-service/compare/v0.5.1...v0.6.0) (2026-12-29)
+
+
+### Features
+
+* **persistence:** [LAB-138] migrate document, chunk, lock and catalog sync adapters to r2dbc ([#33](https://github.com/leandroAmariles/shoplab-retrieval-service/issues/33)) ([767a79c](https://github.com/leandroAmariles/shoplab-retrieval-service/commit/767a79ceeee720bad84ee6066a058bd7294a4da0))
+
 ## [0.5.1](https://github.com/leandroAmariles/shoplab-retrieval-service/compare/v0.5.0...v0.5.1) (2026-12-07)
 
 
