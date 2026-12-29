@@ -205,6 +205,43 @@ class R2dbcEmbeddingStoreAdapterIntegrationTests extends ReactivePersistenceInte
     }
 
     @Test
+    void aBatchOfExactly500ChunksStoresEveryVectorBitByBitWithOneStatement() {
+        String[] texts = new String[500];
+        for (int index = 0; index < texts.length; index++) {
+            texts[index] = "parrafo " + index;
+        }
+        IngestedDocument stored = ingest("test/r2emb-500.md", texts);
+        PendingDocument document = read("test/r2emb-500.md");
+
+        StepVerifier.create(store.saveEmbeddings(document, vectorsOf(document), MODEL_A))
+                .expectNext(true).expectComplete().verify(TIMEOUT);
+
+        assertThat(chunksWithVector(stored.documentId())).isEqualTo(500);
+        assertThat(state(stored.documentId())).isEqualTo("INDEXED|-|true");
+        for (int index = 0; index < texts.length; index++) {
+            assertThat(jdbc.queryForObject("SELECT embedding = ?::public.vector AND embedding_model = ? "
+                    + "FROM retrieval.chunk WHERE document_id = ? AND chunk_index = ?", Boolean.class,
+                    literal(DeterministicEmbeddingPort.vectorFor(texts[index])), MODEL_A, stored.documentId(), index))
+                    .as("the vector of chunk %d is stored bit by bit", index).isTrue();
+        }
+    }
+
+    @Test
+    void aBatchThatUpdatesFewerRowsThanItHasVectorsRollsTheDocumentBack() {
+        IngestedDocument stored = ingest("test/r2emb-twice.md", "uno", "dos", "tres");
+        PendingDocument document = read("test/r2emb-twice.md");
+        List<ChunkEmbedding> vectors = new ArrayList<>(vectorsOf(document));
+        // The same chunk twice: the statement updates it once, 3 rows for 4 vectors.
+        vectors.add(vectors.get(0));
+
+        StepVerifier.create(store.saveEmbeddings(document, vectors, MODEL_A))
+                .expectNext(false).expectComplete().verify(TIMEOUT);
+
+        assertThat(chunksWithVector(stored.documentId())).isZero();
+        assertThat(state(stored.documentId())).isEqualTo("PENDING|-|false");
+    }
+
+    @Test
     void aVectorOfTheWrongSizeStoresNothing() {
         IngestedDocument stored = ingest("test/r2emb-size.md", "uno", "dos");
         PendingDocument document = read("test/r2emb-size.md");

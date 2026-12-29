@@ -13,6 +13,7 @@ import io.r2dbc.spi.Readable;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -53,8 +54,11 @@ public class R2dbcEmbeddingStoreAdapter implements EmbeddingStorePort {
             SELECT id, chunk_index, content FROM retrieval.chunk WHERE document_id = $1 ORDER BY chunk_index
             """;
     private static final String LOCK_DOCUMENT = "SELECT updated_at FROM retrieval.document WHERE id = $1 FOR UPDATE";
-    private static final String UPDATE_CHUNK_VECTOR = """
-            UPDATE retrieval.chunk SET embedding = $1, embedding_model = $2 WHERE id = $3
+    /** One statement per batch: row by row, the driver pays a round trip of its own for each of the 500 chunks. */
+    private static final String UPDATE_CHUNK_VECTORS = """
+            UPDATE retrieval.chunk c SET embedding = v.embedding, embedding_model = $3
+            FROM unnest($1::uuid[], $2::vector[]) AS v(id, embedding)
+            WHERE c.id = v.id
             """;
     private static final String MARK_INDEXED = """
             UPDATE retrieval.document SET index_status = 'INDEXED', index_error = NULL, indexed_at = now()
@@ -147,13 +151,38 @@ public class R2dbcEmbeddingStoreAdapter implements EmbeddingStorePort {
                 });
     }
 
-    /** True when every chunk of every batch was updated: a vector for a chunk that is gone updates no row. */
+    /**
+     * True when every chunk of every batch was updated. A batch that updates fewer rows than it has vectors (a chunk
+     * that is gone, or the same chunk twice) is a failure: the caller rolls the whole document back.
+     */
     private Mono<Boolean> writeVectors(List<ChunkEmbedding> vectors, String model) {
-        return R2dbcBatch.execute(databaseClient, UPDATE_CHUNK_VECTOR, vectors, BATCH_SIZE, (statement, vector) -> {
-            statement.bind(0, Vector.of(vector.vector()));
-            statement.bind(1, model);
-            statement.bind(2, vector.chunkId());
-        }).all(updated -> updated > 0);
+        return Flux.fromIterable(partition(vectors))
+                .concatMap(batch -> writeBatch(batch, model))
+                .all(complete -> complete);
+    }
+
+    private Mono<Boolean> writeBatch(List<ChunkEmbedding> batch, String model) {
+        UUID[] ids = new UUID[batch.size()];
+        Vector[] embeddings = new Vector[batch.size()];
+        for (int i = 0; i < ids.length; i++) {
+            ids[i] = batch.get(i).chunkId();
+            embeddings[i] = Vector.of(batch.get(i).vector());
+        }
+        return databaseClient.sql(UPDATE_CHUNK_VECTORS)
+                .bind(0, ids)
+                .bind(1, embeddings)
+                .bind(2, model)
+                .fetch()
+                .rowsUpdated()
+                .map(updated -> updated == batch.size());
+    }
+
+    private static List<List<ChunkEmbedding>> partition(List<ChunkEmbedding> vectors) {
+        List<List<ChunkEmbedding>> batches = new ArrayList<>();
+        for (int from = 0; from < vectors.size(); from += BATCH_SIZE) {
+            batches.add(vectors.subList(from, Math.min(vectors.size(), from + BATCH_SIZE)));
+        }
+        return batches;
     }
 
     private Mono<Boolean> markIndexed(UUID documentId) {

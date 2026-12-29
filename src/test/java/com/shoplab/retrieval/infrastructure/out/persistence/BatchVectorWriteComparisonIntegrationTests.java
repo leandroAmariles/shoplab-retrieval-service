@@ -19,32 +19,27 @@ import java.util.List;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The write of the vectors of a whole document of 500 chunks of 1 024 dimensions, the biggest one the service stores
- * (ADR-0017), over R2DBC and over JDBC, measured end to end: transaction, {@code FOR UPDATE}, 500 {@code UPDATE}s and
- * the mark as indexed (specs/LAB-138, SC-004).
+ * (ADR-0017), over R2DBC and over JDBC, measured end to end: transaction, {@code FOR UPDATE}, the write of the
+ * vectors and the mark as indexed (specs/LAB-138, SC-002). R2DBC writes each batch of 500 with one
+ * {@code UPDATE ... FROM unnest(...)}; written row by row it was about 1.7 times slower than JDBC.
  *
  * <p>Both run against the same database and the same document, alternating, after a warm-up whose results are
- * discarded. CI asserts that the median of R2DBC is at most 1.25 times the median of JDBC (a shared runner is noisy);
- * the strict comparison for {@code validation.md} is the printed pair of medians run locally with more samples:
- * {@code -Dretrieval.benchmark.samples=7}. The JDBC adapter is created by hand because its bean does not exist in
- * {@code r2dbc} mode.
- *
- * <p>It is a measurement, not a regression test, so it only runs on demand:
- * {@code ./mvnw test -Dtest=BatchVectorWriteComparisonIntegrationTests -Dretrieval.benchmark=true
- * -Dretrieval.benchmark.samples=7}.
+ * discarded. The test asserts that the median of R2DBC is at most 1.25 times the median of JDBC (a shared runner is
+ * noisy; locally R2DBC is faster). The strict comparison for {@code validation.md} is the printed pair of medians
+ * with more samples: {@code -Dretrieval.benchmark.samples=9}. The JDBC adapter is created by hand because its bean
+ * does not exist in {@code r2dbc} mode.
  */
-@EnabledIfSystemProperty(named = "retrieval.benchmark", matches = "true")
 class BatchVectorWriteComparisonIntegrationTests extends ReactivePersistenceIntegrationTestBase {
 
     private static final int CHUNKS = 500;
     private static final int WARM_UPS = Integer.getInteger("retrieval.benchmark.warmups", 2);
-    private static final int SAMPLES = Integer.getInteger("retrieval.benchmark.samples", 5);
+    private static final int SAMPLES = Integer.getInteger("retrieval.benchmark.samples", 7);
     private static final double MAX_RATIO = Double.parseDouble(
             System.getProperty("retrieval.benchmark.max-ratio", "1.25"));
     private static final String SOURCE = "test/r2emb-benchmark-500.md";
@@ -112,6 +107,11 @@ class BatchVectorWriteComparisonIntegrationTests extends ReactivePersistenceInte
 
         assertThat(r2dbcMedian).as("median R2DBC %.1f ms against JDBC %.1f ms", r2dbcMedian, jdbcMedian)
                 .isLessThanOrEqualTo(jdbcMedian * MAX_RATIO);
+
+        // The last write of the loop may have been JDBC's: wipe the vectors and let R2DBC store them all again.
+        jdbc.update("UPDATE retrieval.chunk SET embedding = NULL, embedding_model = NULL WHERE document_id = ?",
+                stored.documentId());
+        assertThat(overR2dbc.get()).isTrue();
         assertEveryVectorIsStoredBitByBit(stored, vectors);
     }
 
