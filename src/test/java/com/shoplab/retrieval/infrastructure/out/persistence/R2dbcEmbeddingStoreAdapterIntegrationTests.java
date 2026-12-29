@@ -15,6 +15,7 @@ import com.shoplab.retrieval.shared.exception.HelpdeskException;
 import com.shoplab.retrieval.shared.exception.ResponseCodeEnum;
 import com.shoplab.retrieval.support.DeterministicEmbeddingPort;
 import com.shoplab.retrieval.support.ReactivePersistenceIntegrationTestBase;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.sql.Connection;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -52,6 +53,9 @@ class R2dbcEmbeddingStoreAdapterIntegrationTests extends ReactivePersistenceInte
 
     @Autowired
     private DataSource dataSource;
+
+    @Autowired
+    private MeterRegistry meters;
 
     /** Deletes and vacuums: an HNSW index keeps the entries of deleted rows until a vacuum. */
     @AfterEach
@@ -251,6 +255,61 @@ class R2dbcEmbeddingStoreAdapterIntegrationTests extends ReactivePersistenceInte
                 .expectNext(true).expectComplete().verify(TIMEOUT);
         assertThat(chunksWithVector(stored.documentId())).isEqualTo(620);
         assertThat(state(stored.documentId())).isEqualTo("INDEXED|-|true");
+        for (int index = 0; index < texts.length; index++) {
+            assertThat(jdbc.queryForObject("SELECT embedding = ?::public.vector FROM retrieval.chunk "
+                    + "WHERE document_id = ? AND chunk_index = ?", Boolean.class,
+                    literal(DeterministicEmbeddingPort.vectorFor(texts[index])), stored.documentId(), index))
+                    .as("the vector of chunk %d is stored bit by bit", index).isTrue();
+        }
+    }
+
+    @Test
+    void aNullVectorOrOneWithOneValueLessIsRejectedAndStoresNothing() {
+        IngestedDocument stored = ingest("test/r2emb-bad.md", "uno", "dos");
+        PendingDocument document = read("test/r2emb-bad.md");
+        UUID first = document.chunks().get(0).chunkId();
+        UUID second = document.chunks().get(1).chunkId();
+
+        for (float[] bad : new float[][] {null, new float[1023]}) {
+            List<ChunkEmbedding> vectors = List.of(new ChunkEmbedding(first, DeterministicEmbeddingPort
+                    .vectorFor("uno")), new ChunkEmbedding(second, bad));
+
+            StepVerifier.create(store.saveEmbeddings(document, vectors, MODEL_A))
+                    .expectErrorSatisfies(error -> assertThat(((HelpdeskException) error).getResponseCode())
+                            .isEqualTo(ResponseCodeEnum.EMBEDDING_DIMENSION_MISMATCH))
+                    .verify(TIMEOUT);
+        }
+
+        assertThat(chunksWithVector(stored.documentId())).isZero();
+        assertThat(state(stored.documentId())).isEqualTo("PENDING|-|false");
+    }
+
+    /** The next document may start loading its chunks at once; what must not happen is to keep a connection. */
+    private void awaitNoConnectionAcquired() {
+        long deadline = System.nanoTime() + TIMEOUT.toNanos();
+        while (meters.get("r2dbc.pool.acquired").gauge().value() != 0 && System.nanoTime() < deadline) {
+            Thread.onSpinWait();
+        }
+        assertThat(meters.get("r2dbc.pool.acquired").gauge().value()).isZero();
+    }
+
+    @Test
+    void findingDocumentsHoldsNoConnectionWhileTheConsumerPausesBetweenDocuments() {
+        for (IndexScope scope : IndexScope.values()) {
+            ingest("test/r2emb-pause-" + scope + "-1.md", "uno");
+            ingest("test/r2emb-pause-" + scope + "-2.md", "dos");
+        }
+
+        for (IndexScope scope : IndexScope.values()) {
+            StepVerifier.create(store.findDocuments(scope, MODEL_A)
+                            .filter(document -> document.source().startsWith("test/r2emb-pause-")), 1)
+                    .expectNextCount(1)
+                    .then(this::awaitNoConnectionAcquired)
+                    .thenRequest(Long.MAX_VALUE)
+                    .thenConsumeWhile(document -> true)
+                    .expectComplete()
+                    .verify(TIMEOUT);
+        }
     }
 
     @Test

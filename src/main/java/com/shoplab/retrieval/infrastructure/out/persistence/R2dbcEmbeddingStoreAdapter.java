@@ -82,7 +82,7 @@ public class R2dbcEmbeddingStoreAdapter implements EmbeddingStorePort {
         return R2dbcPersistenceErrors.translate(headers(scope, model)
                 .collectList()
                 .flatMapMany(Flux::fromIterable)
-                .concatMap(this::withChunks));
+                .concatMap(header -> R2dbcDemand.onDemand(() -> withChunks(header))));
     }
 
     /**
