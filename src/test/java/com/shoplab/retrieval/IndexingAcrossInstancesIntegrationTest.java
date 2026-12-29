@@ -9,7 +9,7 @@ import com.shoplab.retrieval.application.usecase.DocumentEmbedder;
 import com.shoplab.retrieval.config.EmbeddingProperties;
 import com.shoplab.retrieval.domain.model.IndexingSummary;
 import com.shoplab.retrieval.domain.model.enums.IndexScope;
-import com.shoplab.retrieval.infrastructure.out.persistence.JdbcIndexingLockAdapter;
+import com.shoplab.retrieval.infrastructure.out.persistence.jdbc.JdbcIndexingLockAdapter;
 import com.shoplab.retrieval.support.DeterministicEmbeddingPort;
 import com.shoplab.retrieval.support.PostgresTest;
 import java.time.Duration;

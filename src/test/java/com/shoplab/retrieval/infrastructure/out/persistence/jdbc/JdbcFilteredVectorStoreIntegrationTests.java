@@ -1,4 +1,4 @@
-package com.shoplab.retrieval.infrastructure.out.persistence;
+package com.shoplab.retrieval.infrastructure.out.persistence.jdbc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -35,10 +35,10 @@ class JdbcFilteredVectorStoreIntegrationTests {
     private JdbcTemplate jdbc;
 
     @Autowired
-    private JdbcEmbeddingStoreAdapter embeddingStore;
+    private JdbcKnowledgeVectorSearchAdapter knowledgeSearch;
 
     @Autowired
-    private JdbcCatalogChunkStoreAdapter catalogStore;
+    private JdbcProductVectorSearchAdapter productSearch;
 
     private float[] queryVector;
 
@@ -116,7 +116,7 @@ class JdbcFilteredVectorStoreIntegrationTests {
         MetadataFilterCriteria criteria = new MetadataFilterCriteria(
                 ChunkSourceType.KNOWLEDGE, List.of("returns"), "policy", null, null, null, null);
 
-        StepVerifier.create(embeddingStore.search(queryVector, MODEL, 5, criteria))
+        StepVerifier.create(knowledgeSearch.search(queryVector, MODEL, 5, criteria))
                 .assertNext(results -> {
                     assertThat(results).hasSize(1);
                     SearchResult hit = results.getFirst();
@@ -132,7 +132,7 @@ class JdbcFilteredVectorStoreIntegrationTests {
                 ChunkSourceType.PRODUCT, List.of(), null, "fashion_shoes",
                 new BigDecimal("50"), new BigDecimal("200"), true);
 
-        StepVerifier.create(embeddingStore.search(queryVector, MODEL, 5, criteria))
+        StepVerifier.create(knowledgeSearch.search(queryVector, MODEL, 5, criteria))
                 .assertNext(results -> {
                     assertThat(results).hasSize(1);
                     SearchResult hit = results.getFirst();
@@ -142,7 +142,7 @@ class JdbcFilteredVectorStoreIntegrationTests {
                 })
                 .verifyComplete();
 
-        StepVerifier.create(catalogStore.searchProducts(queryVector, MODEL, 5, criteria))
+        StepVerifier.create(productSearch.searchProducts(queryVector, MODEL, 5, criteria))
                 .assertNext(products -> {
                     assertThat(products).hasSize(1);
                     ProductSearchResult hit = products.getFirst();
@@ -158,7 +158,7 @@ class JdbcFilteredVectorStoreIntegrationTests {
                 ChunkSourceType.PRODUCT, List.of(), null, null,
                 null, new BigDecimal("150"), null);
 
-        StepVerifier.create(catalogStore.searchProducts(queryVector, MODEL, 10, priceOnly))
+        StepVerifier.create(productSearch.searchProducts(queryVector, MODEL, 10, priceOnly))
                 .assertNext(products -> assertThat(products)
                         .extracting(ProductSearchResult::productId)
                         .containsExactlyInAnyOrder("lab36-shoe-in-stock", "lab36-shoe-out-stock"))

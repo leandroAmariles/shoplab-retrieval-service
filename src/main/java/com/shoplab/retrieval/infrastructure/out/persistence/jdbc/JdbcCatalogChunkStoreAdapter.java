@@ -1,17 +1,14 @@
-package com.shoplab.retrieval.infrastructure.out.persistence;
+package com.shoplab.retrieval.infrastructure.out.persistence.jdbc;
 
 import com.shoplab.retrieval.application.port.out.CatalogChunkStorePort;
 import com.shoplab.retrieval.domain.model.CatalogSyncCommand;
 import com.shoplab.retrieval.domain.model.CatalogSyncStatus;
 import com.shoplab.retrieval.domain.model.EmbeddedProductChunk;
-import com.shoplab.retrieval.domain.model.MetadataFilterCriteria;
-import com.shoplab.retrieval.domain.model.ProductSearchResult;
 import com.shoplab.retrieval.domain.model.constants.RetrievalConstants;
 import com.shoplab.retrieval.domain.model.enums.CatalogSyncState;
 import com.shoplab.retrieval.shared.exception.ExceptionUtil;
 import com.shoplab.retrieval.shared.exception.ResponseCodeEnum;
 import com.shoplab.retrieval.shared.infrastructure.out.blocking.BlockingCalls;
-import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -21,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -32,10 +30,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 import reactor.core.publisher.Mono;
 
 /**
- * Persistence adapter for catalog product chunks, isolated partial HNSW search, and sync run lifecycle tracking.
- * Blocking JDBC runs strictly through {@link BlockingCalls}.
+ * Persistence adapter for catalog product chunks and sync run lifecycle tracking. Blocking JDBC runs strictly
+ * through {@link BlockingCalls}. Active only with {@code shoplab.persistence.mode=jdbc}.
  */
 @Component
+@ConditionalOnProperty(name = "shoplab.persistence.mode", havingValue = "jdbc")
 @DependsOn("moduleSchemaMigrator")
 public class JdbcCatalogChunkStoreAdapter implements CatalogChunkStorePort {
 
@@ -84,40 +83,6 @@ public class JdbcCatalogChunkStoreAdapter implements CatalogChunkStorePort {
             DELETE FROM retrieval.chunk
             WHERE source_type = 'PRODUCT'
               AND (sync_run_id IS NULL OR sync_run_id <> ?)
-            """;
-
-    private static final String SEARCH_PRODUCTS = """
-            SELECT external_id AS product_id,
-                   content,
-                   1 - (embedding <=> ?::public.vector) AS score,
-                   metadata ->> 'category' AS category,
-                   metadata ->> 'category_en' AS category_en,
-                   (metadata ->> 'reference_price')::numeric AS reference_price,
-                   COALESCE((metadata ->> 'stock')::integer, 0) AS stock,
-                   COALESCE((metadata ->> 'in_stock')::boolean, false) AS in_stock
-            FROM retrieval.chunk
-            WHERE source_type = 'PRODUCT'
-              AND embedding IS NOT NULL
-              AND embedding_model = ?
-            ORDER BY embedding <=> ?::public.vector
-            LIMIT ?
-            """;
-
-    private static final String SEARCH_PRODUCTS_FILTERED_PREFIX = """
-            SELECT external_id AS product_id,
-                   content,
-                   1 - (embedding <=> CAST(:queryVector AS public.vector)) AS score,
-                   metadata ->> 'category' AS category,
-                   metadata ->> 'category_en' AS category_en,
-                   CASE WHEN jsonb_typeof(metadata -> 'reference_price') = 'number'
-                        THEN (metadata ->> 'reference_price')::numeric
-                        ELSE NULL END AS reference_price,
-                   COALESCE((metadata ->> 'stock')::integer, 0) AS stock,
-                   COALESCE((metadata ->> 'in_stock')::boolean, false) AS in_stock
-            FROM retrieval.chunk
-            WHERE source_type = 'PRODUCT'
-              AND embedding IS NOT NULL
-              AND embedding_model = :embeddingModel
             """;
 
     private static final String INSERT_SYNC_RUN = """
@@ -263,36 +228,6 @@ public class JdbcCatalogChunkStoreAdapter implements CatalogChunkStorePort {
     }
 
     @Override
-    public Mono<List<ProductSearchResult>> searchProducts(float[] queryVector, String embeddingModel, int limit) {
-        return BlockingCalls.call(() -> transaction.execute(status -> {
-            jdbc.execute("SET LOCAL hnsw.iterative_scan = relaxed_order");
-            String literal = VectorLiteral.of(queryVector);
-            return jdbc.query(SEARCH_PRODUCTS, (rs, row) -> mapSearchResult(rs),
-                    literal, embeddingModel, literal, limit);
-        })).onErrorMap(JdbcCatalogChunkStoreAdapter::isDatabaseFailure, JdbcCatalogChunkStoreAdapter::unavailable);
-    }
-
-    @Override
-    public Mono<List<ProductSearchResult>> searchProducts(float[] queryVector, String embeddingModel, int limit,
-            MetadataFilterCriteria filters) {
-        if (filters == null || !filters.hasSecondaryFilters()) {
-            return searchProducts(queryVector, embeddingModel, limit);
-        }
-        return BlockingCalls.call(() -> transaction.execute(status -> {
-            jdbc.execute("SET LOCAL hnsw.iterative_scan = relaxed_order");
-            String literal = VectorLiteral.of(queryVector);
-            StringBuilder sql = new StringBuilder(SEARCH_PRODUCTS_FILTERED_PREFIX);
-            MapSqlParameterSource params = new MapSqlParameterSource()
-                    .addValue("queryVector", literal)
-                    .addValue("embeddingModel", embeddingModel)
-                    .addValue("limit", limit);
-            ChunkFilterSql.appendProduct(sql, params, filters, "");
-            sql.append(" ORDER BY embedding <=> CAST(:queryVector AS public.vector) LIMIT :limit");
-            return namedJdbc.query(sql.toString(), params, (rs, row) -> mapSearchResult(rs));
-        })).onErrorMap(JdbcCatalogChunkStoreAdapter::isDatabaseFailure, JdbcCatalogChunkStoreAdapter::unavailable);
-    }
-
-    @Override
     public Mono<CatalogSyncStatus> createSyncRun(UUID runId, String embeddingModel, CatalogSyncCommand command) {
         return BlockingCalls.call(() -> jdbc.queryForObject(INSERT_SYNC_RUN,
                 (rs, row) -> mapSyncStatus(rs),
@@ -337,19 +272,6 @@ public class JdbcCatalogChunkStoreAdapter implements CatalogChunkStorePort {
     public Mono<Integer> reconcileOrphanRunningRuns(String errorCode, String errorDetail) {
         return BlockingCalls.call(() -> jdbc.update(RECONCILE_ORPHANS, errorCode, errorDetail))
                 .onErrorMap(JdbcCatalogChunkStoreAdapter::isDatabaseFailure, JdbcCatalogChunkStoreAdapter::unavailable);
-    }
-
-    /** Shared with the lexical branch: both rank the same rows and must present them the same way. */
-    static ProductSearchResult mapSearchResult(ResultSet rs) throws SQLException {
-        return new ProductSearchResult(
-                rs.getString("product_id"),
-                rs.getString("content"),
-                rs.getDouble("score"),
-                rs.getString("category"),
-                rs.getString("category_en"),
-                rs.getObject("reference_price", BigDecimal.class),
-                rs.getInt("stock"),
-                rs.getBoolean("in_stock"));
     }
 
     private static CatalogSyncStatus mapSyncStatus(ResultSet rs) throws SQLException {

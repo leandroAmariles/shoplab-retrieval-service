@@ -32,7 +32,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Schedulers;
 
 /**
  * Synchronizes the product catalog from {@code catalog-service} into vectorized chunks inside
@@ -93,37 +92,47 @@ public class SyncCatalogUseCase implements SyncCatalogServicePort {
                 .flatMap(created -> Mono.deferContextual(ctx -> {
                     executeSync(runId, lockOwner, command)
                             .contextWrite(ctx)
-                            .subscribeOn(Schedulers.boundedElastic())
                             .onErrorResume(error -> Mono.empty())
                             .subscribe();
                     return Mono.just(created);
                 }));
     }
 
-    /** Executes the full synchronization pipeline; exposed package-private for deterministic testing. */
+    /**
+     * Executes the full synchronization pipeline; exposed package-private for deterministic testing.
+     *
+     * <p>The pages are walked with {@code expand}: the state after page N is emitted only once its hashes, vectors,
+     * chunks and counters are stored, and only then is page N + 1 requested from the catalog. Nothing is fetched ahead
+     * and nothing grows with the number of pages (no recursion of subscriptions).
+     */
     Mono<CatalogSyncSummary> executeSync(UUID runId, String lockOwner, CatalogSyncCommand command) {
         long startedAt = System.nanoTime();
         String model = embedding.modelName();
         return store.findCatalogDocumentId()
-                .flatMap(catalogDocId -> processPage(
-                        new SyncProgress(runId, lockOwner, catalogDocId, model, command, startedAt,
-                                0, 0, 0, 0, false), 0))
-                .flatMap(finalState -> finalizeSuccess(finalState))
+                .flatMapMany(catalogDocId -> Flux.just(new SyncProgress(runId, lockOwner, catalogDocId, model,
+                                command, startedAt, 0, 0, 0, 0, false, 0, false))
+                        .expand(state -> state.finished() ? Flux.empty() : nextState(state)))
+                .last()
+                .flatMap(this::finalizeSuccess)
                 .onErrorResume(error -> finalizeFailure(runId, lockOwner, model, startedAt, error));
     }
 
-    private Mono<SyncProgress> processPage(SyncProgress state, int page) {
-        return indexingLock.renew(RetrievalConstants.CATALOG_LOCK_NAME, state.lockOwner())
-                .flatMap(renewed -> {
-                    if (!renewed) {
-                        return Mono.error(new IllegalStateException("Catalog synchronization lock lost"));
-                    }
-                    return catalogClient.fetchPage(page, properties.pageSize());
-                })
-                .flatMap(catalogPage -> processFetchedPage(state, page, catalogPage));
+    /** Renews the lease and only then asks the catalog for the next page: the fetch is not built before that. */
+    private Mono<SyncProgress> nextState(SyncProgress state) {
+        return Mono.defer(() -> renewLease(state.lockOwner())
+                .then(Mono.defer(() -> catalogClient.fetchPage(state.nextPage(), properties.pageSize())))
+                .flatMap(catalogPage -> processFetchedPage(state, catalogPage)));
     }
 
-    private Mono<SyncProgress> processFetchedPage(SyncProgress state, int page, CatalogProductPage catalogPage) {
+    /** Stops the run when another instance took the lease, which happens if this one stalled past its expiry. */
+    private Mono<Void> renewLease(String lockOwner) {
+        return indexingLock.renew(RetrievalConstants.CATALOG_LOCK_NAME, lockOwner)
+                .flatMap(renewed -> renewed
+                        ? Mono.<Void>empty()
+                        : Mono.error(new IllegalStateException("Catalog synchronization lock lost")));
+    }
+
+    private Mono<SyncProgress> processFetchedPage(SyncProgress state, CatalogProductPage catalogPage) {
         List<CatalogProductSnapshot> rawItems = catalogPage.content() == null ? List.of() : catalogPage.content();
         List<CatalogProductSnapshot> items = capItems(rawItems, state.productsRead(), state.command().maxProducts());
         boolean reachedCap = state.command().maxProducts() != null
@@ -131,7 +140,7 @@ public class SyncCatalogUseCase implements SyncCatalogServicePort {
         boolean completedAllPages = catalogPage.last() || rawItems.isEmpty();
 
         if (items.isEmpty()) {
-            return Mono.just(state.withCompletedAllPages(completedAllPages));
+            return Mono.just(state.endedWith(completedAllPages));
         }
 
         List<ProductChunkData> formatted = items.stream().map(formatter::format).toList();
@@ -144,12 +153,9 @@ public class SyncCatalogUseCase implements SyncCatalogServicePort {
                                 updatedState.indexedCount(), updatedState.unchangedCount(),
                                 updatedState.failedCount())
                         .thenReturn(updatedState))
-                .flatMap(updatedState -> {
-                    if (completedAllPages || reachedCap) {
-                        return Mono.just(updatedState.withCompletedAllPages(completedAllPages));
-                    }
-                    return processPage(updatedState, page + 1);
-                });
+                .map(updatedState -> completedAllPages || reachedCap
+                        ? updatedState.endedWith(completedAllPages)
+                        : updatedState.withNextPage());
     }
 
     private Mono<SyncProgress> applyPageChanges(SyncProgress state, List<ProductChunkData> formatted,
@@ -172,18 +178,20 @@ public class SyncCatalogUseCase implements SyncCatalogServicePort {
 
         Mono<Integer> embedAndSaveMono = toEmbed.isEmpty()
                 ? Mono.just(0)
-                : embedAndSaveBatches(state.catalogDocId(), toEmbed, state.model(), state.runId());
+                : embedAndSaveBatches(state, toEmbed);
 
         return touchMono.then(embedAndSaveMono)
                 .map(saved -> state.advance(formatted.size(), saved, unchangedIds.size()));
     }
 
-    private Mono<Integer> embedAndSaveBatches(UUID catalogDocId, List<ProductChunkData> chunks,
-            String model, UUID runId) {
+    /** The lease is renewed before every batch: embedding one is the slowest step of a page. */
+    private Mono<Integer> embedAndSaveBatches(SyncProgress state, List<ProductChunkData> chunks) {
         List<List<ProductChunkData>> batches = partition(chunks, properties.embeddingBatchSize());
         return Flux.fromIterable(batches)
-                .concatMap(batch -> embedBatch(batch)
-                        .flatMap(embedded -> store.upsertProductChunks(catalogDocId, embedded, model, runId)))
+                .concatMap(batch -> renewLease(state.lockOwner())
+                        .then(Mono.defer(() -> embedBatch(batch)))
+                        .flatMap(embedded -> store.upsertProductChunks(state.catalogDocId(), embedded, state.model(),
+                                state.runId())))
                 .reduce(0, Integer::sum);
     }
 
@@ -304,17 +312,24 @@ public class SyncCatalogUseCase implements SyncCatalogServicePort {
             int indexedCount,
             int unchangedCount,
             int failedCount,
-            boolean completedAllPages) {
+            boolean completedAllPages,
+            int nextPage,
+            boolean finished) {
 
         SyncProgress advance(int readDelta, int indexedDelta, int unchangedDelta) {
             return new SyncProgress(runId, lockOwner, catalogDocId, model, command, startedAt,
                     productsRead + readDelta, indexedCount + indexedDelta,
-                    unchangedCount + unchangedDelta, failedCount, completedAllPages);
+                    unchangedCount + unchangedDelta, failedCount, completedAllPages, nextPage, finished);
         }
 
-        SyncProgress withCompletedAllPages(boolean completed) {
+        SyncProgress withNextPage() {
             return new SyncProgress(runId, lockOwner, catalogDocId, model, command, startedAt,
-                    productsRead, indexedCount, unchangedCount, failedCount, completed);
+                    productsRead, indexedCount, unchangedCount, failedCount, completedAllPages, nextPage + 1, false);
+        }
+
+        SyncProgress endedWith(boolean allPages) {
+            return new SyncProgress(runId, lockOwner, catalogDocId, model, command, startedAt,
+                    productsRead, indexedCount, unchangedCount, failedCount, allPages, nextPage, true);
         }
     }
 

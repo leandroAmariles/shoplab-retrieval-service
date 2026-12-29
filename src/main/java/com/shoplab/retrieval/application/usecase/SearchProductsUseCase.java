@@ -1,10 +1,10 @@
 package com.shoplab.retrieval.application.usecase;
 
 import com.shoplab.retrieval.application.port.in.SearchProductsServicePort;
-import com.shoplab.retrieval.application.port.out.CatalogChunkStorePort;
 import com.shoplab.retrieval.application.port.out.CatalogMetricsPort;
 import com.shoplab.retrieval.application.port.out.EmbeddingPort;
 import com.shoplab.retrieval.application.port.out.LexicalSearchPort;
+import com.shoplab.retrieval.application.port.out.ProductVectorSearchPort;
 import com.shoplab.retrieval.config.CatalogProperties;
 import com.shoplab.retrieval.domain.model.HybridSearchOutcome;
 import com.shoplab.retrieval.domain.model.MetadataFilterCriteria;
@@ -25,25 +25,25 @@ import reactor.core.publisher.Mono;
 public class SearchProductsUseCase implements SearchProductsServicePort {
 
     private final EmbeddingPort embedding;
-    private final CatalogChunkStorePort store;
+    private final ProductVectorSearchPort store;
     private final CatalogMetricsPort metrics;
     private final CatalogProperties properties;
     private final MetadataFilterValidator filterValidator;
     private final HybridSearchExecutor hybrid;
     private final LexicalSearchPort lexical;
 
-    public SearchProductsUseCase(EmbeddingPort embedding, CatalogChunkStorePort store,
+    public SearchProductsUseCase(EmbeddingPort embedding, ProductVectorSearchPort store,
             CatalogMetricsPort metrics, CatalogProperties properties) {
         this(embedding, store, metrics, properties, new MetadataFilterValidator());
     }
 
-    public SearchProductsUseCase(EmbeddingPort embedding, CatalogChunkStorePort store,
+    public SearchProductsUseCase(EmbeddingPort embedding, ProductVectorSearchPort store,
             CatalogMetricsPort metrics, CatalogProperties properties, MetadataFilterValidator filterValidator) {
         this(embedding, store, metrics, properties, filterValidator, null, null);
     }
 
     @Autowired
-    public SearchProductsUseCase(EmbeddingPort embedding, CatalogChunkStorePort store,
+    public SearchProductsUseCase(EmbeddingPort embedding, ProductVectorSearchPort store,
             CatalogMetricsPort metrics, CatalogProperties properties, MetadataFilterValidator filterValidator,
             HybridSearchExecutor hybrid, LexicalSearchPort lexical) {
         this.embedding = embedding;

@@ -7,6 +7,22 @@ spring:
     url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/retrieval}
     username: ${POSTGRES_USER:retrieval}
     password: ${POSTGRES_PASSWORD:change-me-local-only}
+  # Reads and writes of documents, chunks, leases and catalog sync go over R2DBC (ADR-0041, LAB-138); JDBC above stays
+  # for Flyway and for the legacy adapters of shoplab.persistence.mode=jdbc and of the search (until LAB-139).
+  # No bean may open a reactive connection while the context starts: it would be opened before the migration.
+  r2dbc:
+    url: ${R2DBC_URL:r2dbc:postgresql://localhost:5432/retrieval}
+    username: ${POSTGRES_USER:retrieval}
+    password: ${POSTGRES_PASSWORD:change-me-local-only}
+    properties:
+      # search_path: the schema of the service, plus public for the types and operators of the extensions.
+      schema: retrieval,public
+    pool:
+      initial-size: 2
+      max-size: 10
+      max-idle-time: 10m
+      max-acquire-time: 5s
+      validation-query: SELECT 1
   # The schema is migrated by ModuleSchemaMigrator, as in the monolith, so the history that comes with the data is
   # the same one (specs/LAB-129).
   flyway:
@@ -35,6 +51,10 @@ server:
     max-initial-line-length: 64KB
 
 shoplab:
+  persistence:
+    # r2dbc (default) or jdbc: the rollback of ADR-0041 for one release. dev pins it to jdbc in shoplab-infra until
+    # the services are activated in order (LAB-142).
+    mode: ${SHOPLAB_PERSISTENCE_MODE:r2dbc}
   retrieval:
     ingest:
       base-url: ${SHOPLAB_RETRIEVAL_INGEST_BASE_URL:http://localhost:8000}
@@ -91,13 +111,19 @@ management:
         enabled: true
       group:
         readiness:
-          include: readinessState,db
+          include: readinessState,r2dbc,db
   metrics:
     tags:
       application: ${spring.application.name}
     distribution:
       percentiles-histogram:
         http.server.requests: true
+  # Metrics are scraped from /actuator/prometheus, never pushed. Traces are not exported either: that starts only
+  # if MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT is set, so do not declare that property here.
+  otlp:
+    metrics:
+      export:
+        enabled: false
 
 logging:
   structured:

@@ -1,4 +1,4 @@
-package com.shoplab.retrieval.infrastructure.out.persistence;
+package com.shoplab.retrieval.infrastructure.out.persistence.jdbc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,7 +28,8 @@ import reactor.test.StepVerifier;
  * Vectors are stored per document, all or nothing and only while the document keeps the version that was read; the
  * search only sees vectors of the asked model (specs/LAB-21, FR-004 to FR-010 and FR-013).
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
+        properties = "shoplab.persistence.mode=jdbc")
 @PostgresTest
 class JdbcEmbeddingStoreAdapterTests {
 
@@ -37,6 +38,9 @@ class JdbcEmbeddingStoreAdapterTests {
 
     @Autowired
     private JdbcEmbeddingStoreAdapter store;
+
+    @Autowired
+    private JdbcKnowledgeVectorSearchAdapter search;
 
     @Autowired
     private JdbcKnowledgeBaseAdapter knowledgeBase;
@@ -280,7 +284,7 @@ class JdbcEmbeddingStoreAdapterTests {
         index("test/emb-search-b.md", MODEL_B);
         ingest("test/emb-search-pending.md", "plazo de devolucion");
 
-        List<SearchResult> results = store.search(DeterministicEmbeddingPort.vectorFor("plazo de devolucion"),
+        List<SearchResult> results = search.search(DeterministicEmbeddingPort.vectorFor("plazo de devolucion"),
                 MODEL_A, 10).block();
 
         assertThat(results).hasSize(3);
@@ -300,7 +304,7 @@ class JdbcEmbeddingStoreAdapterTests {
         ingest("test/emb-model-b.md", "plazo");
         index("test/emb-model-b.md", MODEL_B);
 
-        List<SearchResult> results = store.search(DeterministicEmbeddingPort.vectorFor("plazo"), MODEL_B, 5)
+        List<SearchResult> results = search.search(DeterministicEmbeddingPort.vectorFor("plazo"), MODEL_B, 5)
                 .block();
 
         assertThat(results).extracting(SearchResult::source).containsExactly("test/emb-model-b.md");
@@ -311,8 +315,8 @@ class JdbcEmbeddingStoreAdapterTests {
         ingest("test/emb-limit.md", "uno", "dos", "tres");
         index("test/emb-limit.md", MODEL_A);
 
-        assertThat(store.search(DeterministicEmbeddingPort.vectorFor("uno"), MODEL_A, 2).block()).hasSize(2);
-        assertThat(store.search(DeterministicEmbeddingPort.vectorFor("uno"), "test-model-nobody", 5).block())
+        assertThat(search.search(DeterministicEmbeddingPort.vectorFor("uno"), MODEL_A, 2).block()).hasSize(2);
+        assertThat(search.search(DeterministicEmbeddingPort.vectorFor("uno"), "test-model-nobody", 5).block())
                 .isEmpty();
     }
 
@@ -321,8 +325,8 @@ class JdbcEmbeddingStoreAdapterTests {
         ingest("test/emb-other.md", "uno");
         index("test/emb-other.md", MODEL_B);
 
-        assertThat(store.hasChunksFromOtherModels(MODEL_A).block()).isTrue();
+        assertThat(search.hasChunksFromOtherModels(MODEL_A).block()).isTrue();
         jdbc.update("DELETE FROM retrieval.document WHERE source = 'test/emb-other.md'");
-        assertThat(store.hasChunksFromOtherModels(MODEL_B).block()).isFalse();
+        assertThat(search.hasChunksFromOtherModels(MODEL_B).block()).isFalse();
     }
 }

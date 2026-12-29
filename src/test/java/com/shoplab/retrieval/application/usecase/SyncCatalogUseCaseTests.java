@@ -34,6 +34,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
@@ -201,5 +203,138 @@ class SyncCatalogUseCaseTests {
                     assertThat(summary.unchangedCount()).isZero();
                 })
                 .verifyComplete();
+    }
+
+    @Test
+    void aPageIsNotFetchedUntilThePreviousOneIsStoredAndItsProgressSaved() {
+        String lockOwner = lock.tryAcquire(RetrievalConstants.CATALOG_LOCK_NAME).block();
+        UUID runId = UUID.randomUUID();
+        AtomicInteger fetchInvocations = new AtomicInteger();
+        AtomicInteger pagesFullyStored = new AtomicInteger();
+        List<Integer> storedWhenFetched = new CopyOnWriteArrayList<>();
+        when(catalogClient.fetchPage(anyInt(), anyInt())).thenAnswer(invocation -> {
+            int page = invocation.getArgument(0);
+            // Counts the real invocations, not the subscriptions: the Mono must not be built ahead of its turn.
+            fetchInvocations.incrementAndGet();
+            storedWhenFetched.add(pagesFullyStored.get());
+            return Mono.just(new CatalogProductPage(List.of(product("p" + page + "a", BigDecimal.TEN),
+                    product("p" + page + "b", BigDecimal.ONE)), page, page == 4));
+        });
+        when(store.findExistingHashes(any(), eq("bge-m3"))).thenReturn(Mono.just(Map.of()));
+        when(store.upsertProductChunks(eq(catalogDocId), any(), eq("bge-m3"), eq(runId)))
+                .thenAnswer(inv -> Mono.delay(Duration.ofMillis(30)).thenReturn(((List<?>) inv.getArgument(1)).size()));
+        when(store.updateSyncProgress(any(), anyInt(), anyInt(), anyInt(), anyInt()))
+                .thenReturn(Mono.fromRunnable(pagesFullyStored::incrementAndGet));
+        when(store.deleteStaleProducts(runId)).thenReturn(Mono.just(0));
+
+        StepVerifier.create(useCase.executeSync(runId, lockOwner, new CatalogSyncCommand(false, null)))
+                .assertNext(summary -> assertThat(summary.productsRead()).isEqualTo(10))
+                .verifyComplete();
+
+        assertThat(fetchInvocations.get()).isEqualTo(5);
+        assertThat(storedWhenFetched).as("pages stored when each fetch was invoked").containsExactly(0, 1, 2, 3, 4);
+    }
+
+    @Test
+    void theLeaseIsRenewedBeforeEveryPageAndBeforeEveryBatchOfEmbeddings() {
+        AtomicInteger renewals = new AtomicInteger();
+        InMemoryIndexingLock countingLock = new InMemoryIndexingLock() {
+            @Override
+            public Mono<Boolean> renew(String lockName, String holder) {
+                renewals.incrementAndGet();
+                return super.renew(lockName, holder);
+            }
+        };
+        useCase = new SyncCatalogUseCase(catalogClient, store, embedding, countingLock, formatter, metrics,
+                new CatalogProperties("http://catalog-service:8080", Duration.ofSeconds(5), 5, 2,
+                        Duration.ofSeconds(90), 5, 1));
+        String lockOwner = countingLock.tryAcquire(RetrievalConstants.CATALOG_LOCK_NAME).block();
+        UUID runId = UUID.randomUUID();
+        List<CatalogProductSnapshot> products = List.of(product("p1", BigDecimal.TEN), product("p2", BigDecimal.TEN),
+                product("p3", BigDecimal.TEN), product("p4", BigDecimal.TEN), product("p5", BigDecimal.TEN));
+        when(catalogClient.fetchPage(0, 5)).thenReturn(Mono.just(new CatalogProductPage(products, 0, true)));
+        when(store.findExistingHashes(any(), eq("bge-m3"))).thenReturn(Mono.just(Map.of()));
+        when(store.upsertProductChunks(eq(catalogDocId), any(), eq("bge-m3"), eq(runId)))
+                .thenAnswer(inv -> Mono.just(((List<?>) inv.getArgument(1)).size()));
+        when(store.deleteStaleProducts(runId)).thenReturn(Mono.just(0));
+
+        StepVerifier.create(useCase.executeSync(runId, lockOwner, new CatalogSyncCommand(false, null)))
+                .assertNext(summary -> assertThat(summary.indexedCount()).isEqualTo(5))
+                .verifyComplete();
+
+        assertThat(renewals.get()).as("1 page + 3 batches of 2, 2 and 1 embeddings").isEqualTo(4);
+    }
+
+    @Test
+    void theRunStopsWhenTheLeaseIsLostBeforeABatchOfEmbeddings() {
+        AtomicInteger renewals = new AtomicInteger();
+        InMemoryIndexingLock losingLock = new InMemoryIndexingLock() {
+            @Override
+            public Mono<Boolean> renew(String lockName, String holder) {
+                // The renewal of the page works; the next one, before the first batch, finds the lease taken.
+                return renewals.incrementAndGet() == 1 ? super.renew(lockName, holder) : Mono.just(false);
+            }
+        };
+        useCase = new SyncCatalogUseCase(catalogClient, store, embedding, losingLock, formatter, metrics, properties);
+        String lockOwner = losingLock.tryAcquire(RetrievalConstants.CATALOG_LOCK_NAME).block();
+        UUID runId = UUID.randomUUID();
+        when(catalogClient.fetchPage(0, 2)).thenReturn(Mono.just(new CatalogProductPage(
+                List.of(product("p1", BigDecimal.TEN), product("p2", BigDecimal.TEN)), 0, false)));
+        when(store.findExistingHashes(any(), eq("bge-m3"))).thenReturn(Mono.just(Map.of()));
+        when(store.findLatestSyncRun()).thenReturn(Mono.just(Optional.empty()));
+
+        StepVerifier.create(useCase.executeSync(runId, lockOwner, new CatalogSyncCommand(false, null)))
+                .assertNext(summary -> assertThat(summary.status()).isEqualTo(CatalogSyncState.FAILED))
+                .verifyComplete();
+
+        assertThat(embedding.textsEmbedded()).as("nothing is embedded without the lease").isZero();
+        verify(store, never()).upsertProductChunks(any(), any(), anyString(), any());
+        verify(store, never()).deleteStaleProducts(any());
+        verify(catalogClient, never()).fetchPage(1, 2);
+    }
+
+    @Test
+    void theRunStopsAtTheCapInTheMiddleOfTheCatalogWithoutFetchingMorePages() {
+        String lockOwner = lock.tryAcquire(RetrievalConstants.CATALOG_LOCK_NAME).block();
+        UUID runId = UUID.randomUUID();
+        when(catalogClient.fetchPage(0, 2)).thenReturn(Mono.just(new CatalogProductPage(
+                List.of(product("p1", BigDecimal.TEN), product("p2", BigDecimal.TEN)), 0, false)));
+        when(catalogClient.fetchPage(1, 2)).thenReturn(Mono.just(new CatalogProductPage(
+                List.of(product("p3", BigDecimal.TEN), product("p4", BigDecimal.TEN)), 1, false)));
+        when(store.findExistingHashes(any(), eq("bge-m3"))).thenReturn(Mono.just(Map.of()));
+        when(store.upsertProductChunks(eq(catalogDocId), any(), eq("bge-m3"), eq(runId)))
+                .thenAnswer(inv -> Mono.just(((List<?>) inv.getArgument(1)).size()));
+
+        StepVerifier.create(useCase.executeSync(runId, lockOwner, new CatalogSyncCommand(false, 3)))
+                .assertNext(summary -> {
+                    assertThat(summary.status()).isEqualTo(CatalogSyncState.COMPLETED);
+                    assertThat(summary.productsRead()).isEqualTo(3);
+                    assertThat(summary.deletedCount()).isZero();
+                })
+                .verifyComplete();
+
+        verify(catalogClient, never()).fetchPage(2, 2);
+        verify(store, never()).deleteStaleProducts(any());
+    }
+
+    @Test
+    void aFailingMiddlePageEndsTheRunWithoutFetchingTheNextOnes() {
+        String lockOwner = lock.tryAcquire(RetrievalConstants.CATALOG_LOCK_NAME).block();
+        UUID runId = UUID.randomUUID();
+        when(catalogClient.fetchPage(0, 2)).thenReturn(Mono.just(new CatalogProductPage(
+                List.of(product("p1", BigDecimal.TEN), product("p2", BigDecimal.TEN)), 0, false)));
+        when(catalogClient.fetchPage(1, 2)).thenReturn(Mono.error(
+                ExceptionUtil.technical(ResponseCodeEnum.CATALOG_SERVICE_FAILED, new RuntimeException("503"))));
+        when(store.findExistingHashes(any(), eq("bge-m3"))).thenReturn(Mono.just(Map.of()));
+        when(store.upsertProductChunks(eq(catalogDocId), any(), eq("bge-m3"), eq(runId))).thenReturn(Mono.just(2));
+        when(store.findLatestSyncRun()).thenReturn(Mono.just(Optional.empty()));
+
+        StepVerifier.create(useCase.executeSync(runId, lockOwner, new CatalogSyncCommand(false, null)))
+                .assertNext(summary -> assertThat(summary.status()).isEqualTo(CatalogSyncState.FAILED))
+                .verifyComplete();
+
+        verify(catalogClient, never()).fetchPage(2, 2);
+        verify(store, never()).deleteStaleProducts(any());
+        assertThat(lock.isFree(RetrievalConstants.CATALOG_LOCK_NAME)).isTrue();
     }
 }

@@ -1,4 +1,4 @@
-package com.shoplab.retrieval.infrastructure.out.persistence;
+package com.shoplab.retrieval.infrastructure.out.persistence.jdbc;
 
 import com.shoplab.retrieval.domain.model.MetadataFilterCriteria;
 import com.shoplab.retrieval.domain.model.enums.ChunkSourceType;

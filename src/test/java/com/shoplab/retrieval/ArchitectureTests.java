@@ -2,9 +2,11 @@ package com.shoplab.retrieval;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import com.shoplab.retrieval.architecture.ReactivePersistenceArchitectureRules;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /** The rules the module had in the monolith, plus the one of an extracted service (ADR-0015, ADR-0031). */
@@ -37,5 +39,27 @@ class ArchitectureTests {
     @Test
     void nothingDependsOnCatalogServiceInternals() {
         noClasses().should().dependOnClassesThat().resideInAPackage("com.shoplab.catalog..").check(CLASSES);
+    }
+
+    /**
+     * Nothing touches JDBC except Flyway and the legacy adapters kept for the {@code jdbc} mode (ADR-0041), so the new
+     * R2DBC adapters stay checked. {@code SpringAiEmbeddingAdapter} (it bridges the blocking Spring AI client with
+     * {@code BlockingCalls}) and the {@code ChunkFilterSql} of the vector search go with LAB-139, and then the
+     * exceptions of this rule go too.
+     */
+    @Test
+    void nothingTouchesJdbcOutsideFlywayAndTheLegacyAdapters() {
+        ReactivePersistenceArchitectureRules.noJdbcOutsideFlyway(
+                List.of("..infrastructure.out.persistence.jdbc..", "..shared.infrastructure.out.blocking.."),
+                List.of("DatabaseConfig", "SpringAiEmbeddingAdapter")).check(CLASSES);
+    }
+
+    /** The legacy adapters are reached through their ports and the persistence mode, never by name. */
+    @Test
+    void nothingOutsideTheLegacyJdbcPackageDependsOnIt() {
+        noClasses().that().resideOutsideOfPackage("..infrastructure.out.persistence.jdbc..")
+                .should().dependOnClassesThat().resideInAPackage("..infrastructure.out.persistence.jdbc..")
+                .because("only the ports and shoplab.persistence.mode choose between JDBC and R2DBC adapters")
+                .check(CLASSES);
     }
 }

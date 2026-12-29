@@ -1,4 +1,4 @@
-package com.shoplab.retrieval.infrastructure.out.persistence;
+package com.shoplab.retrieval.infrastructure.out.persistence.jdbc;
 
 import com.shoplab.retrieval.application.port.out.DocumentCatalogPort;
 import com.shoplab.retrieval.domain.model.DocumentSummary;
@@ -11,6 +11,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -22,6 +23,7 @@ import reactor.core.publisher.Flux;
  * vector). Blocking JDBC runs through {@link BlockingCalls}.
  */
 @Component
+@ConditionalOnProperty(name = "shoplab.persistence.mode", havingValue = "jdbc")
 @DependsOn("moduleSchemaMigrator")
 public class JdbcDocumentCatalogAdapter implements DocumentCatalogPort {
 

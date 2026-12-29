@@ -10,11 +10,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.shoplab.retrieval.application.port.out.CatalogChunkStorePort;
 import com.shoplab.retrieval.application.port.out.CatalogMetricsPort;
 import com.shoplab.retrieval.application.port.out.EmbeddingMetricsPort;
-import com.shoplab.retrieval.application.port.out.EmbeddingStorePort;
+import com.shoplab.retrieval.application.port.out.KnowledgeVectorSearchPort;
 import com.shoplab.retrieval.application.port.out.LexicalSearchPort;
+import com.shoplab.retrieval.application.port.out.ProductVectorSearchPort;
 import com.shoplab.retrieval.config.CatalogProperties;
 import com.shoplab.retrieval.config.EmbeddingProperties;
 import com.shoplab.retrieval.config.RetrievalFilterProperties;
@@ -52,8 +52,8 @@ class SearchHybridUseCaseTests {
     private static final ProductSearchResult PRODUCT_B = new ProductSearchResult("prod-b", "Zapatilla", 0.2,
             "calcados", "shoes", new BigDecimal("129.90"), 0, false);
 
-    private final EmbeddingStorePort store = mock(EmbeddingStorePort.class);
-    private final CatalogChunkStorePort catalog = mock(CatalogChunkStorePort.class);
+    private final KnowledgeVectorSearchPort store = mock(KnowledgeVectorSearchPort.class);
+    private final ProductVectorSearchPort catalog = mock(ProductVectorSearchPort.class);
     private final LexicalSearchPort lexical = mock(LexicalSearchPort.class);
     private final EmbeddingMetricsPort metrics = mock(EmbeddingMetricsPort.class);
     private final CatalogMetricsPort catalogMetrics = mock(CatalogMetricsPort.class);

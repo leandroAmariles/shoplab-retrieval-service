@@ -35,7 +35,18 @@ public final class SharedPostgres {
         return container;
     }
 
-    /** Points {@code spring.datasource.*} of the context under test at the shared container. */
+    /** The R2DBC URL of the shared container, for the properties and for the tests that open their own connection. */
+    public static String r2dbcUrl() {
+        PostgreSQLContainer postgres = instance();
+        return "r2dbc:postgresql://%s:%d/%s".formatted(postgres.getHost(),
+                postgres.getMappedPort(PostgreSQLContainer.POSTGRESQL_PORT), postgres.getDatabaseName());
+    }
+
+    /**
+     * Points {@code spring.datasource.*} and {@code spring.r2dbc.*} of the context under test at the shared
+     * container. Every cached context keeps a Hikari pool and an R2DBC pool against it, so the R2DBC pool is capped
+     * at 3 connections to stay far from {@code MAX_CONNECTIONS}.
+     */
     public static class Initializer implements ApplicationContextInitializer<ConfigurableApplicationContext> {
 
         @Override
@@ -45,6 +56,10 @@ public final class SharedPostgres {
                     "spring.datasource.url=" + postgres.getJdbcUrl(),
                     "spring.datasource.username=" + postgres.getUsername(),
                     "spring.datasource.password=" + postgres.getPassword(),
+                    "spring.r2dbc.url=" + r2dbcUrl(),
+                    "spring.r2dbc.username=" + postgres.getUsername(),
+                    "spring.r2dbc.password=" + postgres.getPassword(),
+                    "spring.r2dbc.pool.max-size=3",
                     // No test wants documents indexed behind its back by the real model (specs/LAB-21).
                     "shoplab.retrieval.embedding.auto-index=false").applyTo(context);
         }

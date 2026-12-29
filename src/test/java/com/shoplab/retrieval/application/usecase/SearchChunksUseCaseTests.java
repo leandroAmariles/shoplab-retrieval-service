@@ -11,7 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.shoplab.retrieval.application.port.out.EmbeddingMetricsPort;
-import com.shoplab.retrieval.application.port.out.EmbeddingStorePort;
+import com.shoplab.retrieval.application.port.out.KnowledgeVectorSearchPort;
 import com.shoplab.retrieval.config.EmbeddingProperties;
 import com.shoplab.retrieval.domain.model.SearchResult;
 import com.shoplab.retrieval.shared.exception.BusinessException;
@@ -33,7 +33,7 @@ class SearchChunksUseCaseTests {
     private static final SearchResult RESULT = new SearchResult(UUID.randomUUID(), UUID.randomUUID(), "politica.md",
             "Politica", "Politica > Plazos", 1, "Treinta dias.", 0.93);
 
-    private final EmbeddingStorePort store = mock(EmbeddingStorePort.class);
+    private final KnowledgeVectorSearchPort store = mock(KnowledgeVectorSearchPort.class);
     private final EmbeddingMetricsPort metrics = mock(EmbeddingMetricsPort.class);
     private final DeterministicEmbeddingPort embedding = new DeterministicEmbeddingPort(MODEL);
     private final SearchChunksUseCase useCase = new SearchChunksUseCase(embedding, store, metrics,
