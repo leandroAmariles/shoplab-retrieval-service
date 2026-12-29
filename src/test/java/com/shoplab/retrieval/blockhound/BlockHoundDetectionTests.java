@@ -49,10 +49,9 @@ class BlockHoundDetectionTests {
     }
 
     @Test
-    void onlyTheThreeDocumentedExactAllowancesExistAndNoneIsJdbcOrAWildcard() {
-        assertThat(HelpdeskBlockHoundIntegration.ALLOWED_BLOCKING_CALLS).hasSize(3).containsOnlyKeys(
+    void onlyTheTwoDocumentedExactAllowancesExistAndNoneIsJdbcOrAWildcard() {
+        assertThat(HelpdeskBlockHoundIntegration.ALLOWED_BLOCKING_CALLS).hasSize(2).containsOnlyKeys(
                 "org.springframework.util.MimeTypeUtils",
-                "kotlin.reflect.jvm.internal.impl.builtins.jvm.JvmBuiltInsPackageFragmentProvider",
                 "sun.security.provider.NativePRNG$RandomIO");
         HelpdeskBlockHoundIntegration.ALLOWED_BLOCKING_CALLS.forEach((type, method) -> {
             assertThat(type.toLowerCase(java.util.Locale.ROOT)).doesNotContain("jdbc", "sql", "hikari", "*");

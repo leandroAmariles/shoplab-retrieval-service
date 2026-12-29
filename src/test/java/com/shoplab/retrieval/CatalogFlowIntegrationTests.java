@@ -24,6 +24,7 @@ import com.shoplab.retrieval.domain.model.SearchResult;
 import com.shoplab.retrieval.domain.model.enums.CatalogSyncState;
 import com.shoplab.retrieval.support.DeterministicEmbeddingPort;
 import com.shoplab.retrieval.support.PostgresTest;
+import com.shoplab.retrieval.support.SharedPostgres;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -103,8 +104,7 @@ class CatalogFlowIntegrationTests {
     @Autowired
     private DeterministicEmbeddingPort embedding;
 
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = SharedPostgres.jdbcTemplate();
 
     @BeforeEach
     void reset() {

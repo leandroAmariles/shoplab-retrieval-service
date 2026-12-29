@@ -3,6 +3,8 @@ package com.shoplab.retrieval.support;
 import org.springframework.boot.test.util.TestPropertyValues;
 import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
@@ -33,6 +35,16 @@ public final class SharedPostgres {
             container.start();
         }
         return container;
+    }
+
+    /**
+     * A private {@code JdbcTemplate} without a pool against the shared container, for the tests that seed or inspect
+     * rows: in {@code r2dbc} mode the application has no {@code DataSource} (specs/LAB-139).
+     */
+    public static JdbcTemplate jdbcTemplate() {
+        PostgreSQLContainer postgres = instance();
+        return new JdbcTemplate(new DriverManagerDataSource(postgres.getJdbcUrl(), postgres.getUsername(),
+                postgres.getPassword()));
     }
 
     /** The R2DBC URL of the shared container, for the properties and for the tests that open their own connection. */

@@ -11,6 +11,7 @@ import com.shoplab.retrieval.shared.exception.HelpdeskException;
 import com.shoplab.retrieval.shared.exception.ResponseCodeEnum;
 import com.shoplab.retrieval.support.DeterministicEmbeddingPort;
 import com.shoplab.retrieval.support.ReactivePersistenceIntegrationTestBase;
+import com.shoplab.retrieval.support.SharedPostgres;
 import io.r2dbc.spi.ConnectionFactories;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -39,8 +40,7 @@ class R2dbcCatalogChunkStoreAdapterIntegrationTests extends ReactivePersistenceI
     @Autowired
     private R2dbcCatalogChunkStoreAdapter store;
 
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = SharedPostgres.jdbcTemplate();
 
     @BeforeEach
     @AfterEach

@@ -12,6 +12,7 @@ import com.shoplab.retrieval.domain.model.enums.IndexScope;
 import com.shoplab.retrieval.infrastructure.out.persistence.jdbc.JdbcEmbeddingStoreAdapter;
 import com.shoplab.retrieval.support.DeterministicEmbeddingPort;
 import com.shoplab.retrieval.support.ReactivePersistenceIntegrationTestBase;
+import com.shoplab.retrieval.support.SharedPostgres;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -52,11 +54,10 @@ class BatchVectorWriteComparisonIntegrationTests extends ReactivePersistenceInte
     @Autowired
     private R2dbcEmbeddingStoreAdapter r2dbcStore;
 
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = SharedPostgres.jdbcTemplate();
 
-    @Autowired
-    private TransactionTemplate transactionTemplate;
+    private final TransactionTemplate transactionTemplate =
+            new TransactionTemplate(new DataSourceTransactionManager(jdbc.getDataSource()));
 
     @AfterEach
     void removeTheDocument() {

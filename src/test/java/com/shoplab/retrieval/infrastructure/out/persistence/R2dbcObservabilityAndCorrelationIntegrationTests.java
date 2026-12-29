@@ -15,7 +15,9 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.AppenderBase;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import com.shoplab.retrieval.application.port.out.CatalogClientPort;
+import com.shoplab.retrieval.application.port.out.KnowledgeVectorSearchPort;
 import com.shoplab.retrieval.shared.infrastructure.in.rest.filter.RequestIdFilter;
+import com.shoplab.retrieval.support.DeterministicEmbeddingPort;
 import com.shoplab.retrieval.support.ReactivePersistenceIntegrationTestBase;
 import io.micrometer.tracing.Tracer;
 import io.micrometer.tracing.propagation.Propagator;
@@ -90,6 +92,9 @@ class R2dbcObservabilityAndCorrelationIntegrationTests extends ReactivePersisten
     @Autowired
     private CatalogClientPort catalogClient;
 
+    @Autowired
+    private KnowledgeVectorSearchPort knowledgeSearch;
+
     @TestConfiguration
     static class Endpoints {
 
@@ -162,6 +167,18 @@ class R2dbcObservabilityAndCorrelationIntegrationTests extends ReactivePersisten
                     .contains(BOUND_VALUE));
             assertThat(span.getName()).doesNotContain(BOUND_VALUE);
         });
+    }
+
+    @Test
+    void aSearchIsASpanWithoutTheValuesItWasGiven() {
+        knowledgeSearch.search(DeterministicEmbeddingPort.vectorFor("traced"), BOUND_VALUE, 3)
+                .block(Duration.ofSeconds(10));
+
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(spans.getFinishedSpanItems())
+                .anyMatch(span -> span.getAttributes().asMap().values().stream()
+                        .anyMatch(value -> value.toString().contains("FROM retrieval.chunk"))));
+        assertThat(spans.getFinishedSpanItems()).allSatisfy(span -> assertThat(span.getAttributes().asMap().values())
+                .noneMatch(value -> value.toString().contains(BOUND_VALUE)));
     }
 
     private static boolean mentionsTheQuery(SpanData span) {

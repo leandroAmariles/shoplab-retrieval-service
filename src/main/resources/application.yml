@@ -7,8 +7,8 @@ spring:
     url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/retrieval}
     username: ${POSTGRES_USER:retrieval}
     password: ${POSTGRES_PASSWORD:change-me-local-only}
-  # Reads and writes of documents, chunks, leases and catalog sync go over R2DBC (ADR-0041, LAB-138); JDBC above stays
-  # for Flyway and for the legacy adapters of shoplab.persistence.mode=jdbc and of the search (until LAB-139).
+  # Reads, writes and searches go over R2DBC (ADR-0041, LAB-138, LAB-139); JDBC above stays
+  # for Flyway and for the legacy adapters of shoplab.persistence.mode=jdbc.
   # No bean may open a reactive connection while the context starts: it would be opened before the migration.
   r2dbc:
     url: ${R2DBC_URL:r2dbc:postgresql://localhost:5432/retrieval}
@@ -37,7 +37,6 @@ spring:
     openai:
       base-url: ${SPRING_AI_OPENAI_BASE_URL:http://localhost:4000/v1}
       api-key: ${SPRING_AI_OPENAI_API_KEY:sk-shoplab-retrieval-local}
-      max-retries: 0
       timeout: ${SHOPLAB_RETRIEVAL_GATEWAY_REQUEST_TIMEOUT:60s}
       embedding:
         model: embeddings
@@ -89,6 +88,9 @@ shoplab:
       allowed-document-types:
         - policy
         - faq
+    # Vector search: candidates the HNSW index explores per query (SET LOCAL, specs/LAB-139); 40 is the pgvector default.
+    search:
+      hnsw-ef-search: ${SHOPLAB_RETRIEVAL_SEARCH_HNSW_EF_SEARCH:40}
     # Hybrid search: vector + full-text branches fused with Reciprocal Rank Fusion (specs/LAB-35).
     hybrid:
       rrf-k: ${SHOPLAB_RETRIEVAL_HYBRID_RRF_K:60}
@@ -111,7 +113,7 @@ management:
         enabled: true
       group:
         readiness:
-          include: readinessState,r2dbc,db
+          include: readinessState,r2dbc
   metrics:
     tags:
       application: ${spring.application.name}

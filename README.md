@@ -51,6 +51,20 @@ sola al arrancar. Métricas: `retrieval.search.hybrid`, `retrieval.search.hybrid
 `retrieval.search.hybrid.contribution` y `retrieval.search.hybrid.degraded`, con etiquetas acotadas y sin el texto de la
 consulta. Decisión: [ADR-0038](https://github.com/leandroAmariles/shoplab-helpdesk/blob/main/docs/adr/0038-busqueda-hibrida-tsvector-rrf.md).
 
+## Persistencia y embeddings (LAB-139)
+
+| Propiedad | Variable | Por defecto |
+|---|---|---|
+| `shoplab.persistence.mode` | `SHOPLAB_PERSISTENCE_MODE` | `r2dbc` (`jdbc` vuelve a los adaptadores anteriores) |
+| `shoplab.retrieval.search.hnsw-ef-search` | `SHOPLAB_RETRIEVAL_SEARCH_HNSW_EF_SEARCH` | `40` (entre `1` y `1000`; solo en modo `r2dbc`) |
+
+En modo `r2dbc` la conexión sale de `R2DBC_URL` y no hay bean `DataSource`: JDBC solo lo usa Flyway al arrancar, así que
+`POSTGRES_URL` sigue haciendo falta. Cada búsqueda es una transacción con `SET LOCAL` (`hnsw.ef_search`,
+`hnsw.iterative_scan=relaxed_order` y `statement_timeout`), y cancelar la petición cancela la sentencia en PostgreSQL.
+
+**Vuelta atrás:** arrancar con `SHOPLAB_PERSISTENCE_MODE=jdbc`. No hay migraciones ni cambios de datos que deshacer. El
+cliente de embeddings (`WebClient`, propiedades `spring.ai.openai.*`) es el mismo en los dos modos.
+
 ## Construir y probar
 
 ```bash

@@ -14,7 +14,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.util.TestPropertyValues;
 import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.test.context.ContextConfiguration;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -34,8 +36,15 @@ class FlywayBeforePoolIntegrationTests {
     @Autowired
     private DatabaseClient databaseClient;
 
-    @Autowired
     private JdbcTemplate jdbc;
+
+    /** Against the database of this test, not the shared one, and only once the context has migrated it. */
+    @Autowired
+    void connect(Environment environment) {
+        jdbc = new JdbcTemplate(new DriverManagerDataSource(environment.getRequiredProperty("spring.datasource.url"),
+                environment.getRequiredProperty("spring.datasource.username"),
+                environment.getRequiredProperty("spring.datasource.password")));
+    }
 
     @Test
     void theExtensionAndTheSchemaExistWhenThePoolOpensAndAVectorCanBeWrittenAndRead() {

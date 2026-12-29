@@ -9,6 +9,7 @@ import com.shoplab.retrieval.domain.model.enums.DocumentFormat;
 import com.shoplab.retrieval.shared.exception.HelpdeskException;
 import com.shoplab.retrieval.shared.exception.ResponseCodeEnum;
 import com.shoplab.retrieval.support.ReactivePersistenceIntegrationTestBase;
+import com.shoplab.retrieval.support.SharedPostgres;
 import io.r2dbc.spi.ConnectionFactories;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -34,8 +35,7 @@ class R2dbcKnowledgeBaseAdapterIntegrationTests extends ReactivePersistenceInteg
     @Autowired
     private R2dbcKnowledgeBaseAdapter adapter;
 
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = SharedPostgres.jdbcTemplate();
 
     @AfterEach
     void removeTestDocuments() {

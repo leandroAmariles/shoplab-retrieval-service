@@ -8,6 +8,7 @@ import com.shoplab.retrieval.shared.exception.HelpdeskException;
 import com.shoplab.retrieval.shared.exception.ResponseCodeEnum;
 import com.shoplab.retrieval.support.DeterministicEmbeddingPort;
 import com.shoplab.retrieval.support.ReactivePersistenceIntegrationTestBase;
+import com.shoplab.retrieval.support.SharedPostgres;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.r2dbc.spi.ConnectionFactories;
 import java.time.Duration;
@@ -34,8 +35,7 @@ class R2dbcDocumentCatalogAdapterIntegrationTests extends ReactivePersistenceInt
     @Autowired
     private R2dbcDocumentCatalogAdapter adapter;
 
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = SharedPostgres.jdbcTemplate();
 
     @Autowired
     private MeterRegistry meters;

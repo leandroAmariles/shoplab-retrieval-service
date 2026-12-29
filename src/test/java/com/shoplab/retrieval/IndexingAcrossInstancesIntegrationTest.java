@@ -12,6 +12,7 @@ import com.shoplab.retrieval.domain.model.enums.IndexScope;
 import com.shoplab.retrieval.infrastructure.out.persistence.jdbc.JdbcIndexingLockAdapter;
 import com.shoplab.retrieval.support.DeterministicEmbeddingPort;
 import com.shoplab.retrieval.support.PostgresTest;
+import com.shoplab.retrieval.support.SharedPostgres;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,8 +33,7 @@ class IndexingAcrossInstancesIntegrationTest {
     private static final String MODEL = "bge-m3";
     private static final String SOURCE = "instances-test.md";
 
-    @Autowired
-    private JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = SharedPostgres.jdbcTemplate();
 
     @Autowired
     private EmbeddingStorePort store;
