@@ -11,9 +11,13 @@ import com.shoplab.retrieval.domain.model.enums.EmbeddingPurpose;
 import com.shoplab.retrieval.domain.model.enums.IndexOutcome;
 import com.shoplab.retrieval.shared.infrastructure.out.blocking.BlockingCalls;
 import com.shoplab.retrieval.support.DeterministicEmbeddingPort;
+import com.shoplab.retrieval.support.SharedPostgres;
+import java.sql.Connection;
 import java.time.Duration;
 import java.util.List;
+import java.util.Properties;
 import org.junit.jupiter.api.Test;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import reactor.blockhound.BlockingOperationError;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
@@ -42,6 +46,35 @@ class BlockHoundDetectionTests {
         }).subscribeOn(Schedulers.boundedElastic());
 
         StepVerifier.create(blocking).expectNext(1).verifyComplete();
+    }
+
+    @Test
+    void onlyTheThreeDocumentedExactAllowancesExistAndNoneIsJdbcOrAWildcard() {
+        assertThat(HelpdeskBlockHoundIntegration.ALLOWED_BLOCKING_CALLS).hasSize(3).containsOnlyKeys(
+                "org.springframework.util.MimeTypeUtils",
+                "kotlin.reflect.jvm.internal.impl.builtins.jvm.JvmBuiltInsPackageFragmentProvider",
+                "sun.security.provider.NativePRNG$RandomIO");
+        HelpdeskBlockHoundIntegration.ALLOWED_BLOCKING_CALLS.forEach((type, method) -> {
+            assertThat(type.toLowerCase(java.util.Locale.ROOT)).doesNotContain("jdbc", "sql", "hikari", "*");
+            assertThat(method).doesNotContain("*").isNotBlank();
+        });
+    }
+
+    @Test
+    void realJdbcOnANonBlockingSchedulerIsDetected() {
+        PostgreSQLContainer postgres = SharedPostgres.instance();
+        Mono<Boolean> jdbc = Mono.fromCallable(() -> {
+            Properties credentials = new Properties();
+            credentials.setProperty("user", postgres.getUsername());
+            credentials.setProperty("password", postgres.getPassword());
+            try (Connection connection = new org.postgresql.Driver().connect(postgres.getJdbcUrl(), credentials)) {
+                return connection.isValid(1);
+            }
+        }).subscribeOn(Schedulers.parallel());
+
+        StepVerifier.create(jdbc)
+                .expectErrorSatisfies(error -> assertThat(rootOf(error)).isInstanceOf(BlockingOperationError.class))
+                .verify(Duration.ofSeconds(30));
     }
 
     /** Answers on the thread that subscribes, so the test decides on which scheduler the branches run. */
