@@ -1,11 +1,8 @@
 package com.shoplab.retrieval.infrastructure.out.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.verify;
 
 import com.shoplab.retrieval.RetrievalServiceApplication;
 import com.shoplab.retrieval.application.port.out.EmbeddingMetricsPort;
@@ -18,6 +15,7 @@ import com.shoplab.retrieval.domain.model.enums.IndexScope;
 import com.shoplab.retrieval.support.DeterministicEmbeddingPort;
 import com.shoplab.retrieval.support.ReactivePersistenceIntegrationTestBase;
 import com.shoplab.retrieval.support.SharedPostgres;
+import com.zaxxer.hikari.HikariDataSource;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -154,9 +152,14 @@ class R2dbcIndexingLockAdapterIntegrationTests extends ReactivePersistenceIntegr
     @Test
     void closingARealContextFreesWhatItHoldsWithoutBlocking() {
         PostgreSQLContainer postgres = SharedPostgres.instance();
+        String port = ":" + postgres.getMappedPort(PostgreSQLContainer.POSTGRESQL_PORT) + "/";
+        // Before starting anything: both URLs must point at the port of this container, never at the 5432 of the
+        // developer's machine, because the context runs Flyway and may index as soon as it starts.
+        assertThat(postgres.getJdbcUrl()).contains(port);
+        assertThat(SharedPostgres.r2dbcUrl()).contains(port);
         // Command-line arguments, not default properties: application.yml and the environment would override those
         // and the context would reach for the database of the developer's machine instead of this container.
-        ConfigurableApplicationContext context = new SpringApplicationBuilder(RetrievalServiceApplication.class)
+        try (ConfigurableApplicationContext context = new SpringApplicationBuilder(RetrievalServiceApplication.class)
                 .web(WebApplicationType.NONE)
                 .run("--spring.datasource.url=" + postgres.getJdbcUrl(),
                         "--spring.datasource.username=" + postgres.getUsername(),
@@ -166,18 +169,21 @@ class R2dbcIndexingLockAdapterIntegrationTests extends ReactivePersistenceIntegr
                         "--spring.r2dbc.password=" + postgres.getPassword(),
                         "--spring.r2dbc.pool.max-size=3",
                         "--shoplab.retrieval.embedding.auto-index=false",
-                        "--spring.main.banner-mode=off");
-        assertThat(context.getBean(DatabaseClient.class).sql("SELECT current_database() AS name").map(row -> row
-                .get("name", String.class)).one().block(TIMEOUT)).isEqualTo(postgres.getDatabaseName());
-        R2dbcIndexingLockAdapter lock = context.getBean(R2dbcIndexingLockAdapter.class);
-        assertThat(lock.isRunning()).isTrue();
-        assertThat(lock.tryAcquire(CLOSING_LOCK).block(TIMEOUT)).isNotBlank();
-        assertThat(rowsOf(CLOSING_LOCK)).isEqualTo(1);
+                        "--spring.main.banner-mode=off")) {
+            assertThat(context.getBean(HikariDataSource.class).getJdbcUrl()).contains(port);
+            assertThat(context.getEnvironment().getProperty("spring.r2dbc.url")).contains(port);
+            assertThat(context.getBean(DatabaseClient.class).sql("SELECT current_database() AS name").map(row -> row
+                    .get("name", String.class)).one().block(TIMEOUT)).isEqualTo(postgres.getDatabaseName());
+            R2dbcIndexingLockAdapter lock = context.getBean(R2dbcIndexingLockAdapter.class);
+            assertThat(lock.isRunning()).isTrue();
+            assertThat(lock.tryAcquire(CLOSING_LOCK).block(TIMEOUT)).isNotBlank();
+            assertThat(rowsOf(CLOSING_LOCK)).isEqualTo(1);
 
-        context.close();
+            context.close();
 
-        assertThat(lock.isRunning()).isFalse();
-        assertThat(rowsOf(CLOSING_LOCK)).isZero();
+            assertThat(lock.isRunning()).isFalse();
+            assertThat(rowsOf(CLOSING_LOCK)).isZero();
+        }
     }
 
     @Test
@@ -244,7 +250,6 @@ class R2dbcIndexingLockAdapterIntegrationTests extends ReactivePersistenceIntegr
         assertThat(summaries).filteredOn(summary -> !summary.skipped()).singleElement()
                 .satisfies(summary -> assertThat(summary.documents()).isEqualTo(1));
         assertThat(batches.get()).as("the document is computed once, in 3 batches").isEqualTo(3);
-        verify(firstLock, atLeast(0)).renew(anyString());
         int renewals = mockitoRenewals(firstLock) + mockitoRenewals(secondLock);
         assertThat(renewals).as("the lease is renewed before each batch").isGreaterThanOrEqualTo(3);
         assertThat(jdbc.queryForObject("SELECT index_status FROM retrieval.document WHERE source = ?", String.class,
