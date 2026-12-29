@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/leandroAmariles/shoplab-retrieval-service/compare/v0.6.0...v0.7.0) (2026-12-29)
+
+
+### Features
+
+* **search:** [LAB-139] migrate vector, hybrid search and embeddings to r2dbc and webclient ([#35](https://github.com/leandroAmariles/shoplab-retrieval-service/issues/35)) ([d9d600c](https://github.com/leandroAmariles/shoplab-retrieval-service/commit/d9d600cd11142616141ba7f471cc87c77c49d94e))
+
 ## [0.6.0](https://github.com/leandroAmariles/shoplab-retrieval-service/compare/v0.5.1...v0.6.0) (2026-12-29)
 
 
