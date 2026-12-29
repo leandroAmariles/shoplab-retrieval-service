@@ -1,5 +1,6 @@
 package com.shoplab.retrieval.infrastructure.out.persistence;
 
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import reactor.core.publisher.Mono;
 
@@ -16,9 +17,23 @@ final class R2dbcDemand {
     private R2dbcDemand() {
     }
 
-    /** The {@code Mono} of {@code source} is not subscribed until the first request arrives; it ends with this one. */
+    /**
+     * The {@code Mono} of {@code source} is not subscribed until the first request arrives; it ends with this one. It
+     * is subscribed once, however many requests follow, and it sees the Reactor context of the subscriber, so the
+     * trace, the observation and the request id of the caller reach the query.
+     */
     static <T> Mono<T> onDemand(Supplier<Mono<T>> source) {
-        return Mono.create(sink -> sink.onRequest(requested ->
-                sink.onDispose(source.get().subscribe(sink::success, sink::error, sink::success))));
+        return Mono.create(sink -> {
+            AtomicBoolean started = new AtomicBoolean();
+            sink.onRequest(requested -> {
+                if (started.compareAndSet(false, true)) {
+                    // singleOptional: the end of a source that already emitted must not complete the sink empty
+                    sink.onDispose(source.get()
+                            .contextWrite(sink.contextView())
+                            .singleOptional()
+                            .subscribe(value -> value.ifPresentOrElse(sink::success, sink::success), sink::error));
+                }
+            });
+        });
     }
 }
