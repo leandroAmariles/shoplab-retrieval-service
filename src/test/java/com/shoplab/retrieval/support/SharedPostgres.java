@@ -60,7 +60,6 @@ public final class SharedPostgres {
                     "spring.r2dbc.username=" + postgres.getUsername(),
                     "spring.r2dbc.password=" + postgres.getPassword(),
                     "spring.r2dbc.pool.max-size=3",
-                    "shoplab.persistence.mode=jdbc", // TEMPORARY (Phase 2 checkpoint): removed with the R2DBC adapters
                     // No test wants documents indexed behind its back by the real model (specs/LAB-21).
                     "shoplab.retrieval.embedding.auto-index=false").applyTo(context);
         }

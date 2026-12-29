@@ -9,11 +9,14 @@ import java.util.List;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 /**
  * Stands in for the embedding model in CI (specs/LAB-21, Constitution IV): the same text always gives the same unit
  * vector of 1024 values, different texts give vectors that are practically orthogonal, so a search finds exactly the
- * text it asks for. It counts its calls and can be told to fail.
+ * text it asks for. It counts its calls and can be told to fail. Like the real adapter, which calls a synchronous
+ * client, it works on the elastic scheduler, so a hook of a test may block and never runs on the thread of a
+ * database driver.
  */
 public class DeterministicEmbeddingPort implements EmbeddingPort {
 
@@ -43,7 +46,7 @@ public class DeterministicEmbeddingPort implements EmbeddingPort {
             }
             texts.addAndGet(input.size());
             return Mono.just(input.stream().map(DeterministicEmbeddingPort::vectorFor).toList());
-        });
+        }).subscribeOn(Schedulers.boundedElastic());
     }
 
     /** Why each call was made, in order (indexing or searching). */

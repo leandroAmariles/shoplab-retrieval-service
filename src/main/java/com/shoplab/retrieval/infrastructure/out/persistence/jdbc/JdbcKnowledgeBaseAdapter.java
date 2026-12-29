@@ -4,14 +4,11 @@ import com.shoplab.retrieval.application.port.out.KnowledgeBasePort;
 import com.shoplab.retrieval.domain.model.IngestedDocument;
 import com.shoplab.retrieval.domain.model.ParsedChunk;
 import com.shoplab.retrieval.domain.model.ParsedDocument;
-import com.shoplab.retrieval.domain.model.enums.KnowledgeTopic;
+import com.shoplab.retrieval.infrastructure.out.persistence.KnowledgeDocumentNames;
 import com.shoplab.retrieval.shared.exception.ExceptionUtil;
 import com.shoplab.retrieval.shared.exception.ResponseCodeEnum;
 import com.shoplab.retrieval.shared.infrastructure.out.blocking.BlockingCalls;
-import java.util.Locale;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.dao.DataAccessException;
@@ -32,9 +29,6 @@ import reactor.core.publisher.Mono;
 public class JdbcKnowledgeBaseAdapter implements KnowledgeBasePort {
 
     private static final int BATCH_SIZE = 500;
-    private static final Pattern KB_TOPIC_PATTERN = Pattern.compile(
-            "^(shipping|returns|warranty|payments|privacy)-");
-    private static final Pattern KB_FAQ_PATTERN = Pattern.compile("(^|[-_])faq([-_.]|$)", Pattern.CASE_INSENSITIVE);
 
     private static final String UPSERT_DOCUMENT = """
             INSERT INTO retrieval.document (source, title, metadata)
@@ -87,8 +81,8 @@ public class JdbcKnowledgeBaseAdapter implements KnowledgeBasePort {
 
     private static void bind(java.sql.PreparedStatement statement, UUID documentId, String document, ParsedChunk chunk)
             throws java.sql.SQLException {
-        String topic = extractTopic(document);
-        String docType = topic == null ? null : (KB_FAQ_PATTERN.matcher(document).find() ? "faq" : "policy");
+        String topic = KnowledgeDocumentNames.topicOf(document);
+        String docType = KnowledgeDocumentNames.typeOf(document, topic);
         statement.setObject(1, documentId);
         statement.setInt(2, chunk.position());
         statement.setString(3, chunk.text());
@@ -97,17 +91,5 @@ public class JdbcKnowledgeBaseAdapter implements KnowledgeBasePort {
         statement.setInt(6, chunk.position());
         statement.setString(7, topic);
         statement.setString(8, docType);
-    }
-
-    private static String extractTopic(String documentName) {
-        if (documentName == null) {
-            return null;
-        }
-        Matcher matcher = KB_TOPIC_PATTERN.matcher(documentName.toLowerCase(Locale.ROOT));
-        if (!matcher.find()) {
-            return null;
-        }
-        KnowledgeTopic topic = KnowledgeTopic.fromExternalValue(matcher.group(1));
-        return topic == null ? null : topic.getExternalValue();
     }
 }
