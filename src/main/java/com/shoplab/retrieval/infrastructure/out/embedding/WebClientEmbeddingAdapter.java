@@ -151,7 +151,7 @@ public class WebClientEmbeddingAdapter implements EmbeddingPort {
             throw failed("The model returned " + (data == null ? 0 : data.size()) + " vectors for " + expected
                     + " texts");
         }
-        List<float[]> vectors = data.stream()
+        return data.stream()
                 .sorted(Comparator.comparingInt(item -> item.index() == null ? 0 : item.index()))
                 .map(item -> {
                     float[] vector = item.embedding();
@@ -163,7 +163,6 @@ public class WebClientEmbeddingAdapter implements EmbeddingPort {
                     return vector;
                 })
                 .toList();
-        return vectors;
     }
 
     private static HelpdeskException failed(String reason) {
