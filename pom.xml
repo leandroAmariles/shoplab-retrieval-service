@@ -274,6 +274,12 @@
                 <configuration>
                     <!-- BlockHound (installed by the JUnit session listener) redefines JDK classes on JDK 13+ -->
                     <argLine>@{argLine} -XX:+AllowRedefinitionToAddDeleteMethods</argLine>
+                    <systemPropertyVariables>
+                        <!-- Each cached test context waits this long when the JVM exits (Spring's Reactor Netty
+                             resources stop with a quiet period of 2 s); with many contexts the fork exceeded the 30 s
+                             that surefire gives it to exit and was killed. Tests have no requests to drain. -->
+                        <spring.reactor.netty.shutdown-quiet-period>0s</spring.reactor.netty.shutdown-quiet-period>
+                    </systemPropertyVariables>
                 </configuration>
             </plugin>
             <plugin>
