@@ -3,7 +3,7 @@ package com.shoplab.retrieval.config;
 import com.shoplab.contracts.catalog.client.ProductsApi;
 import com.shoplab.retrieval.domain.service.CatalogTextFormatter;
 import com.shoplab.retrieval.shared.infrastructure.in.rest.filter.RequestIdFilter;
-import io.micrometer.observation.ObservationRegistry;
+import io.micrometer.tracing.Tracer;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.LinkedHashMap;
@@ -35,8 +35,9 @@ public class CatalogConfiguration {
      */
     @Bean
     public ProductsApi catalogProductsApi(WebClient.Builder builder, CatalogProperties properties,
-            ObjectProvider<ObservationRegistry> observations) {
-        boolean traced = !observations.getIfAvailable(() -> ObservationRegistry.NOOP).isNoop();
+            ObjectProvider<Tracer> tracers) {
+        // A tracer is what injects the traceparent; a registry alone (tracing switched off) injects nothing.
+        boolean traced = tracers.getIfAvailable(() -> Tracer.NOOP) != Tracer.NOOP;
         return createClient(builder, properties, !traced);
     }
 
