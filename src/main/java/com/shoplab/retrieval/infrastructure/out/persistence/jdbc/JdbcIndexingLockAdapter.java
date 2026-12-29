@@ -1,4 +1,4 @@
-package com.shoplab.retrieval.infrastructure.out.persistence;
+package com.shoplab.retrieval.infrastructure.out.persistence.jdbc;
 
 import com.shoplab.retrieval.application.port.out.IndexingLockPort;
 import com.shoplab.retrieval.shared.exception.ExceptionUtil;
@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -21,6 +22,7 @@ import reactor.core.publisher.Mono;
  * the database. On an orderly shutdown the instance frees what it holds, so its replacement does not have to wait.
  */
 @Component
+@ConditionalOnProperty(name = "shoplab.persistence.mode", havingValue = "jdbc")
 @DependsOn("moduleSchemaMigrator")
 public class JdbcIndexingLockAdapter implements IndexingLockPort {
 

@@ -1,4 +1,4 @@
-package com.shoplab.retrieval.infrastructure.out.persistence;
+package com.shoplab.retrieval.infrastructure.out.persistence.jdbc;
 
 import com.shoplab.retrieval.application.port.out.LexicalSearchPort;
 import com.shoplab.retrieval.config.RetrievalHybridProperties;
@@ -132,7 +132,7 @@ public class JdbcLexicalSearchAdapter implements LexicalSearchPort {
                 return List.<SearchResult>of();
             }
             return jdbc.query(prepared.sql(), prepared.params(),
-                    (rs, row) -> JdbcEmbeddingStoreAdapter.mapFilteredSearchResult(rs));
+                    (rs, row) -> JdbcKnowledgeVectorSearchAdapter.mapFilteredSearchResult(rs));
         }).onErrorMap(JdbcLexicalSearchAdapter::isDatabaseFailure, JdbcLexicalSearchAdapter::unavailable);
     }
 
@@ -146,7 +146,7 @@ public class JdbcLexicalSearchAdapter implements LexicalSearchPort {
                 return List.<ProductSearchResult>of();
             }
             return jdbc.query(prepared.sql(), prepared.params(),
-                    (rs, row) -> JdbcCatalogChunkStoreAdapter.mapSearchResult(rs));
+                    (rs, row) -> JdbcProductVectorSearchAdapter.mapSearchResult(rs));
         }).onErrorMap(JdbcLexicalSearchAdapter::isDatabaseFailure, JdbcLexicalSearchAdapter::unavailable);
     }
 

@@ -1,4 +1,4 @@
-package com.shoplab.retrieval.infrastructure.out.persistence;
+package com.shoplab.retrieval.infrastructure.out.persistence.jdbc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -20,7 +20,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import reactor.test.StepVerifier;
 
 /** The chunks of the ingest service are stored without vector, all or nothing (specs/LAB-20, FR-012 to FR-014). */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
+        properties = "shoplab.persistence.mode=jdbc")
 @PostgresTest
 class JdbcKnowledgeBaseAdapterTests {
 

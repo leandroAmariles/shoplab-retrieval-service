@@ -3,15 +3,13 @@ package com.shoplab.retrieval.application.port.out;
 import com.shoplab.retrieval.domain.model.CatalogSyncCommand;
 import com.shoplab.retrieval.domain.model.CatalogSyncStatus;
 import com.shoplab.retrieval.domain.model.EmbeddedProductChunk;
-import com.shoplab.retrieval.domain.model.MetadataFilterCriteria;
-import com.shoplab.retrieval.domain.model.ProductSearchResult;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import reactor.core.publisher.Mono;
 
-/** Persistence port for product chunks, vector similarity search, and sync run tracking. */
+/** Persistence port for the product chunks of the catalog and the tracking of its sync runs. Search is apart. */
 public interface CatalogChunkStorePort {
 
     Mono<UUID> findCatalogDocumentId();
@@ -24,13 +22,6 @@ public interface CatalogChunkStorePort {
             String embeddingModel, UUID runId);
 
     Mono<Integer> deleteStaleProducts(UUID runId);
-
-    Mono<List<ProductSearchResult>> searchProducts(float[] queryVector, String embeddingModel, int limit);
-
-    default Mono<List<ProductSearchResult>> searchProducts(float[] queryVector, String embeddingModel, int limit,
-            MetadataFilterCriteria filters) {
-        return searchProducts(queryVector, embeddingModel, limit);
-    }
 
     Mono<CatalogSyncStatus> createSyncRun(UUID runId, String embeddingModel, CatalogSyncCommand command);
 

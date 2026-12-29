@@ -3,7 +3,7 @@ package com.shoplab.retrieval.application.usecase;
 import com.shoplab.retrieval.application.port.in.SearchChunksServicePort;
 import com.shoplab.retrieval.application.port.out.EmbeddingMetricsPort;
 import com.shoplab.retrieval.application.port.out.EmbeddingPort;
-import com.shoplab.retrieval.application.port.out.EmbeddingStorePort;
+import com.shoplab.retrieval.application.port.out.KnowledgeVectorSearchPort;
 import com.shoplab.retrieval.application.port.out.LexicalSearchPort;
 import com.shoplab.retrieval.config.EmbeddingProperties;
 import com.shoplab.retrieval.domain.model.HybridSearchOutcome;
@@ -29,25 +29,25 @@ public class SearchChunksUseCase implements SearchChunksServicePort {
     private static final Logger LOG = LoggerFactory.getLogger(SearchChunksUseCase.class);
 
     private final EmbeddingPort embedding;
-    private final EmbeddingStorePort store;
+    private final KnowledgeVectorSearchPort store;
     private final EmbeddingMetricsPort metrics;
     private final EmbeddingProperties properties;
     private final MetadataFilterValidator filterValidator;
     private final HybridSearchExecutor hybrid;
     private final LexicalSearchPort lexical;
 
-    public SearchChunksUseCase(EmbeddingPort embedding, EmbeddingStorePort store, EmbeddingMetricsPort metrics,
+    public SearchChunksUseCase(EmbeddingPort embedding, KnowledgeVectorSearchPort store, EmbeddingMetricsPort metrics,
             EmbeddingProperties properties) {
         this(embedding, store, metrics, properties, new MetadataFilterValidator());
     }
 
-    public SearchChunksUseCase(EmbeddingPort embedding, EmbeddingStorePort store, EmbeddingMetricsPort metrics,
+    public SearchChunksUseCase(EmbeddingPort embedding, KnowledgeVectorSearchPort store, EmbeddingMetricsPort metrics,
             EmbeddingProperties properties, MetadataFilterValidator filterValidator) {
         this(embedding, store, metrics, properties, filterValidator, null, null);
     }
 
     @Autowired
-    public SearchChunksUseCase(EmbeddingPort embedding, EmbeddingStorePort store, EmbeddingMetricsPort metrics,
+    public SearchChunksUseCase(EmbeddingPort embedding, KnowledgeVectorSearchPort store, EmbeddingMetricsPort metrics,
             EmbeddingProperties properties, MetadataFilterValidator filterValidator, HybridSearchExecutor hybrid,
             LexicalSearchPort lexical) {
         this.embedding = embedding;

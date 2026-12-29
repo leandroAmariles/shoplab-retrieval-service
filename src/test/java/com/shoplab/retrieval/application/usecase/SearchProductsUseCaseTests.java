@@ -7,8 +7,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.shoplab.retrieval.application.port.out.CatalogChunkStorePort;
 import com.shoplab.retrieval.application.port.out.CatalogMetricsPort;
+import com.shoplab.retrieval.application.port.out.ProductVectorSearchPort;
 import com.shoplab.retrieval.config.CatalogProperties;
 import com.shoplab.retrieval.domain.model.ProductSearchResult;
 import com.shoplab.retrieval.shared.exception.BusinessException;
@@ -26,14 +26,14 @@ import reactor.test.StepVerifier;
 class SearchProductsUseCaseTests {
 
     private DeterministicEmbeddingPort embedding;
-    private CatalogChunkStorePort store;
+    private ProductVectorSearchPort store;
     private CatalogMetricsPort metrics;
     private SearchProductsUseCase useCase;
 
     @BeforeEach
     void setup() {
         embedding = new DeterministicEmbeddingPort("bge-m3");
-        store = mock(CatalogChunkStorePort.class);
+        store = mock(ProductVectorSearchPort.class);
         metrics = mock(CatalogMetricsPort.class);
         CatalogProperties properties = new CatalogProperties("http://catalog-service:8080",
                 Duration.ofSeconds(10), 200, 64, Duration.ofSeconds(90), 5, 2);

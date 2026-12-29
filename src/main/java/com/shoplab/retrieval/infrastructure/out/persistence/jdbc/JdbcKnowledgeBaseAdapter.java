@@ -1,4 +1,4 @@
-package com.shoplab.retrieval.infrastructure.out.persistence;
+package com.shoplab.retrieval.infrastructure.out.persistence.jdbc;
 
 import com.shoplab.retrieval.application.port.out.KnowledgeBasePort;
 import com.shoplab.retrieval.domain.model.IngestedDocument;
@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -26,6 +27,7 @@ import reactor.core.publisher.Mono;
  * Blocking JDBC runs through {@link BlockingCalls}.
  */
 @Component
+@ConditionalOnProperty(name = "shoplab.persistence.mode", havingValue = "jdbc")
 @DependsOn("moduleSchemaMigrator")
 public class JdbcKnowledgeBaseAdapter implements KnowledgeBasePort {
 

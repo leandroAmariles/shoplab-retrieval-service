@@ -1,4 +1,4 @@
-package com.shoplab.retrieval.infrastructure.out.persistence;
+package com.shoplab.retrieval.infrastructure.out.persistence.jdbc;
 
 import static com.shoplab.retrieval.support.HybridCorpusFixtures.BOLETO;
 import static com.shoplab.retrieval.support.HybridCorpusFixtures.CARDS;

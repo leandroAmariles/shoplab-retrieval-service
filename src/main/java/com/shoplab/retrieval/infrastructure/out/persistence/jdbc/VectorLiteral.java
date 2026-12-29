@@ -1,4 +1,4 @@
-package com.shoplab.retrieval.infrastructure.out.persistence;
+package com.shoplab.retrieval.infrastructure.out.persistence.jdbc;
 
 /** Writes a vector in the text form pgvector reads: {@code [v1,v2,...]} (Float.toString never depends on locale). */
 final class VectorLiteral {

@@ -1,4 +1,4 @@
-package com.shoplab.retrieval.infrastructure.out.persistence;
+package com.shoplab.retrieval.infrastructure.out.persistence.jdbc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -25,7 +25,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /** Verifies strict isolation between KNOWLEDGE and PRODUCT chunks, GIN filtering, and partial HNSW plans. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
-        properties = "shoplab.retrieval.embedding.auto-index=false")
+        properties = {"shoplab.retrieval.embedding.auto-index=false", "shoplab.persistence.mode=jdbc"})
 @PostgresTest
 class JdbcCatalogChunkStoreAdapterTests {
 
@@ -39,6 +39,12 @@ class JdbcCatalogChunkStoreAdapterTests {
 
     @Autowired
     private JdbcEmbeddingStoreAdapter embeddingStore;
+
+    @Autowired
+    private JdbcKnowledgeVectorSearchAdapter knowledgeSearch;
+
+    @Autowired
+    private JdbcProductVectorSearchAdapter productSearch;
 
     @Autowired
     private JdbcDocumentCatalogAdapter documentCatalog;
@@ -81,13 +87,13 @@ class JdbcCatalogChunkStoreAdapterTests {
         catalogStore.upsertProductChunks(catalogDocId, List.of(new EmbeddedProductChunk(
                 shoe, DeterministicEmbeddingPort.vectorFor("Calzado zapatillas deportivas"))), MODEL, runId).block();
 
-        List<SearchResult> kbResults = embeddingStore.search(
+        List<SearchResult> kbResults = knowledgeSearch.search(
                 DeterministicEmbeddingPort.vectorFor("Calzado zapatillas deportivas"), MODEL, 5).block();
         assertThat(kbResults).extracting(SearchResult::source)
                 .contains("iso-test/returns.md")
                 .doesNotContain("catalog:olist");
 
-        List<ProductSearchResult> productResults = catalogStore.searchProducts(
+        List<ProductSearchResult> productResults = productSearch.searchProducts(
                 DeterministicEmbeddingPort.vectorFor("Plazo de devolucion 30 dias"), MODEL, 5).block();
         assertThat(productResults).extracting(ProductSearchResult::productId).containsExactly("prod-shoe-1");
 

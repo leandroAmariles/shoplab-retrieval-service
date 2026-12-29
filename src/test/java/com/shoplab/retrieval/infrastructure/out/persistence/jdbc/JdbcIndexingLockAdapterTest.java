@@ -1,4 +1,4 @@
-package com.shoplab.retrieval.infrastructure.out.persistence;
+package com.shoplab.retrieval.infrastructure.out.persistence.jdbc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -13,7 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /** One run at a time across instances, with a lease that expires (specs/LAB-129, data-model). */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
-        properties = "shoplab.retrieval.embedding.auto-index=false")
+        properties = {"shoplab.retrieval.embedding.auto-index=false", "shoplab.persistence.mode=jdbc"})
 @PostgresTest
 class JdbcIndexingLockAdapterTest {
 
