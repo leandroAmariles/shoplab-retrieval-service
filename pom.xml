@@ -30,7 +30,7 @@
         <shoplab-contracts.version>1.8.0</shoplab-contracts.version>
         <!-- CVE-2026-53712 (HIGH): r2dbc-postgresql 1.1.3 brings 3.2. Remove this property and its
              dependencyManagement once the driver or the Spring Boot BOM bring 3.3 or later (LAB-134). -->
-        <scram.version>3.3</scram.version>
+        <scram.version>3.4</scram.version>
         <argLine/>
     </properties>
 
